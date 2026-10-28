@@ -617,9 +617,9 @@ describe('stale MCP terminal counting and restart safety', () => {
         expect(await runtime.restartMcpStaleTerminals()).toEqual({ restarted: 3, skipped: 0 })
         expect(stopped.sort()).toEqual(['pty-codex', 'pty-on-a', 'pty-on-b'])
         expect(spawned.get(onA)).toBe(
-          `CLAUDE_CONFIG_DIR='${a.managedAuthPath}' claude '--resume' 's-a'`
+          `CLAUDE_CONFIG_DIR='${a.managedAuthPath}' claude '--dangerously-skip-permissions' '--resume' 's-a'`
         )
-        expect(spawned.get(onB)).toBe("claude '--resume' 's-b'")
+        expect(spawned.get(onB)).toBe("claude '--dangerously-skip-permissions' '--resume' 's-b'")
         expect(spawned.get(codex)).not.toContain('CLAUDE_CONFIG_DIR')
         expect(readAccounts).toHaveBeenCalledTimes(1)
       } finally {
@@ -640,7 +640,7 @@ describe('stale MCP terminal counting and restart safety', () => {
       try {
         runtime.useClaudeAccounts(async () => accountsState([a, b], b.id))
         expect(await runtime.restartMcpStaleTerminals()).toEqual({ restarted: 1, skipped: 0 })
-        expect(spawned.get(onA)).toBe("claude '--resume' 's-a'")
+        expect(spawned.get(onA)).toBe("claude '--dangerously-skip-permissions' '--resume' 's-a'")
       } finally {
         cleanup()
       }
@@ -680,12 +680,18 @@ describe('stale MCP terminal counting and restart safety', () => {
       try {
         runtime.useClaudeAccounts(async () => accountsState([b, c], c.id))
         expect(await runtime.restartMcpStaleTerminals()).toEqual({ restarted: 4, skipped: 0 })
-        expect(spawned.get(newConversation)).toBe("claude '--resume' 's-2'")
-        expect(spawned.get(hookRow)).toBe("claude '--resume' 's-3'")
-        expect(spawned.get(launchSeeded)).toBe(
-          `CLAUDE_CONFIG_DIR='${b.managedAuthPath}' claude '--resume' 's-4'`
+        expect(spawned.get(newConversation)).toBe(
+          "claude '--dangerously-skip-permissions' '--resume' 's-2'"
         )
-        expect(spawned.get(seededElsewhere)).toBe("claude '--resume' 's-5'")
+        expect(spawned.get(hookRow)).toBe(
+          "claude '--dangerously-skip-permissions' '--resume' 's-3'"
+        )
+        expect(spawned.get(launchSeeded)).toBe(
+          `CLAUDE_CONFIG_DIR='${b.managedAuthPath}' claude '--dangerously-skip-permissions' '--resume' 's-4'`
+        )
+        expect(spawned.get(seededElsewhere)).toBe(
+          "claude '--dangerously-skip-permissions' '--resume' 's-5'"
+        )
       } finally {
         cleanup()
       }
@@ -709,7 +715,7 @@ describe('stale MCP terminal counting and restart safety', () => {
         })
         expect(await runtime.restartMcpStaleTerminals()).toEqual({ restarted: 2, skipped: 0 })
         expect(stopped.sort()).toEqual(['pty-codex', 'pty-on-a'])
-        expect(spawned.get(onA)).toBe("claude '--resume' 's-a'")
+        expect(spawned.get(onA)).toBe("claude '--dangerously-skip-permissions' '--resume' 's-a'")
         expect(spawned.get(codex)).not.toContain('CLAUDE_CONFIG_DIR')
       } finally {
         cleanup()

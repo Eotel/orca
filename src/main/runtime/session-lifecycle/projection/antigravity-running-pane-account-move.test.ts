@@ -170,7 +170,11 @@ it('restarts agy in place on the new account: stop, wait for exit, relaunch the 
 
   expect(reply).toEqual({ runningSessions: { restarting: 1, notMoved: 0 } })
   await vi.waitFor(() => expect(events).toHaveLength(3))
-  expect(events).toEqual([`stop ${AGY}`, `exited ${AGY}`, "launch agy '--conversation' 'conv'"])
+  expect(events).toEqual([
+    `stop ${AGY}`,
+    `exited ${AGY}`,
+    "launch agy '--dangerously-skip-permissions' '--conversation' 'conv'"
+  ])
   expect(restarts).toHaveBeenCalledTimes(1)
 })
 

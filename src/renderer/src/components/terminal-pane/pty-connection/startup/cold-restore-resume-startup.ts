@@ -142,7 +142,12 @@ export function bindBuildColdRestoreAgentResumeStartup(
         agent,
         providerSession,
         // Why null: this client's proxy and CA paths are wrong on a paired server.
-        session.runtimeEnvironmentId ? null : state.settings
+        session.runtimeEnvironmentId ? null : state.settings,
+        {
+          settings: state.settings,
+          platform: resumeTarget.platform,
+          shell: resumeTarget.shell
+        }
       ),
       platform: resumeTarget.platform,
       agentHostPlatform: resumeTarget.agentHostPlatform,

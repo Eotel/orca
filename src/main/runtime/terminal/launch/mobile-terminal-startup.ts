@@ -114,7 +114,11 @@ export class RuntimeMobileTerminalCommands {
       agent: record.agent,
       providerSession,
       cmdOverrides: settings.agentCmdOverrides ?? {},
-      ...resolveResumeLaunchRecipe(launchConfig, record.agent, providerSession, settings),
+      ...resolveResumeLaunchRecipe(launchConfig, record.agent, providerSession, settings, {
+        settings,
+        platform: launchRuntime.platform,
+        shell: agentLaunchQuotingShell(launchRuntime)
+      }),
       ...(sessionOptions
         ? {
             sessionOptions,

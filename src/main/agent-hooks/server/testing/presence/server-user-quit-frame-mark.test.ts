@@ -127,9 +127,7 @@ describe('a host frame of a pane whose agent ended', () => {
       providerSession: { id: 'session-a' },
       resumeRetired: true
     })
-    // The user typed `claude` (the tab has no launch agent): the ended pane names no agent, so
-    // clients match the mark by session alone.
-    expect(runtime.publishedStatus()?.agentType).toBeUndefined()
+    expect(runtime.publishedStatus()?.agentType).toBe('claude')
   })
 
   it('leaves unmarked a session a signal ended', async () => {

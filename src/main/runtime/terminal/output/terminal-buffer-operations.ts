@@ -168,6 +168,7 @@ export abstract class OrcaRuntimeWithSerializeMainTerminalBuffer extends OrcaRun
   protected readonly paintedReads = new PaintedTerminalReads(
     {
       getModel: (ptyId) => this.headlessTerminals.get(ptyId),
+      prefersProvider: (ptyId) => this.providerSnapshotPreferredPtys.has(ptyId),
       getController: () => this.ptyController,
       getLifecycleGeneration: (ptyId) => this.getPtyLifecycleGeneration(ptyId),
       isCurrentGeneration: (ptyId, generation) => this.isCurrentGeneration(ptyId, generation),

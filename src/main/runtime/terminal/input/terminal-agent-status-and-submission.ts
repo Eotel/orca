@@ -269,6 +269,7 @@ export abstract class OrcaRuntimeWithTerminalAgentStatus extends OrcaRuntimeWith
       getPtyId: (handle) => this.getTerminalAgentStatusPtyId(handle),
       getPaneAgent: (ptyId) => this.getPaneAgentForTuiIdle(ptyId),
       getModel: (ptyId) => this.headlessTerminals.get(ptyId),
+      prefersProvider: (ptyId) => this.providerSnapshotPreferredPtys.has(ptyId),
       getOutputSequence: (ptyId) => this.getPtyOutputSequence(ptyId),
       readWaitScreen: (ptyId) => this.readCurrentTerminalWaitScreen(ptyId),
       readInputs: (handle, ptyId, waitText) =>

@@ -24,7 +24,12 @@ import { isNativeWindowsConptyPty } from './terminal-model-query-authority'
 
 export type PaintedTerminalReadsHost = Pick<
   TerminalScreensHost,
-  'getModel' | 'getLifecycleGeneration' | 'isCurrentGeneration' | 'getOutputSequence' | 'getSize'
+  | 'getModel'
+  | 'prefersProvider'
+  | 'getLifecycleGeneration'
+  | 'isCurrentGeneration'
+  | 'getOutputSequence'
+  | 'getSize'
 > & {
   getController(): RuntimePtyController | null
   isRecoveredWorker(ptyId: string): boolean
@@ -208,6 +213,7 @@ export class PaintedTerminalReads {
     if (controller.hasRendererSerializer && !controller.hasRendererSerializer(ptyId)) {
       return { lines: [] }
     }
+    const generation = this.host.getLifecycleGeneration(ptyId)
     try {
       // Raw tails can be blank while full-screen TUIs paint visible cells; ask renderer for the active screen.
       const snapshot = await withTimeout(
@@ -215,7 +221,20 @@ export class PaintedTerminalReads {
         VISIBLE_TERMINAL_SNAPSHOT_TIMEOUT_MS,
         null
       )
-      return (snapshot && (await projectAnsiSnapshot(snapshot))) ?? { lines: [] }
+      if (!snapshot) {
+        return { lines: [] }
+      }
+      // Why: a hidden pane's renderer frame can be hours behind its PTY; an unsequenced one cannot prove otherwise.
+      const isCurrent = (): boolean =>
+        this.host.getLifecycleGeneration(ptyId) === generation &&
+        (snapshot.seq === undefined
+          ? !this.host.prefersProvider(ptyId)
+          : snapshot.seq >= this.host.getOutputSequence(ptyId))
+      if (!isCurrent()) {
+        return { lines: [] }
+      }
+      const projection = await projectAnsiSnapshot(snapshot)
+      return projection && isCurrent() ? projection : { lines: [] }
     } catch {
       return { lines: [] }
     }

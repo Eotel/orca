@@ -100,23 +100,9 @@ export class TerminalScreens {
       return this.readModelVisible(ptyId)
     }
 
-    const generation = this.host.getLifecycleGeneration(ptyId)
-    const outputSequence = this.host.getOutputSequence(ptyId)
     const cached = this.currentProviderFrame(ptyId)
     if (cached) {
       return cached
-    }
-    const trackedMode = this.host.getTrackedMode(ptyId)
-    if (trackedMode && !trackedMode.isAlternateScreen) {
-      const headlessState = await this.readModelVisible(ptyId)
-      return headlessState
-        ? { ...headlessState, isAlternateScreen: false }
-        : {
-            lines: [],
-            isAlternateScreen: false,
-            sequence: outputSequence,
-            generation
-          }
     }
     return this.captureProviderFrame(ptyId)
   }

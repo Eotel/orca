@@ -74,8 +74,10 @@ export abstract class OrcaRuntimeWithResolveAuthoritativeTerminalWaitPermission 
     ptyId: string,
     paneAgent: TerminalAgent | null = this.getPaneAgentForTuiIdle(ptyId)
   ): TerminalInteractiveWaitEvidence | Promise<TerminalInteractiveWaitEvidence | undefined> {
+    const readAdoptedCodex = paneAgent === 'codex' && this.providerSnapshotPreferredPtys.has(ptyId)
     const readScreen =
-      (paneAgent === 'claude' || paneAgent === 'copilot') && this.headlessTerminals.has(ptyId)
+      readAdoptedCodex ||
+      ((paneAgent === 'claude' || paneAgent === 'copilot') && this.headlessTerminals.has(ptyId))
     const immediate = readScreen
       ? null
       : this.buildTerminalInteractiveWaitEvidence(handle, ptyId, 'not-read')
@@ -89,10 +91,12 @@ export abstract class OrcaRuntimeWithResolveAuthoritativeTerminalWaitPermission 
     ) {
       return immediate
     }
+    // Why: an adopted Codex pane without a current frame has no Claude dialog to rule out.
+    const absent = readScreen && !readAdoptedCodex ? null : 'not-read'
     return this.readCurrentTerminalWaitScreen(ptyId).then((screen) =>
       this.getTerminalAgentStatusPtyId(handle) !== ptyId || screen === undefined
         ? undefined
-        : this.buildTerminalInteractiveWaitEvidence(handle, ptyId, readScreen ? screen : 'not-read')
+        : this.buildTerminalInteractiveWaitEvidence(handle, ptyId, (readScreen && screen) || absent)
     )
   }
 
@@ -103,11 +107,8 @@ export abstract class OrcaRuntimeWithResolveAuthoritativeTerminalWaitPermission 
   ): TerminalInteractiveWaitEvidence {
     const observed = screen !== null && screen !== 'not-read'
     // Why the rendered screen: Claude and Copilot draw dialogs in place, so the raw tail can drop or retain stale rows.
-    const { terminal, lifecycle } = this.getTerminalWaitPermissionInputs(
-      handle,
-      ptyId,
-      observed ? screen.lines.join('\n') : undefined
-    )
+    const waitText = observed ? screen.lines.join('\n') : undefined
+    const { terminal, lifecycle } = this.getTerminalWaitPermissionInputs(handle, ptyId, waitText)
     const explicitStatus = this.getFreshExplicitAgentStatusForHandle(handle, ptyId)
     const confirmedNonPermissionTitle =
       terminal.titleStatusIsLive &&

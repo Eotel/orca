@@ -31,6 +31,7 @@ export type InteractiveWaitEvidenceHost = {
   getPtyId(handle: string): string
   getPaneAgent(ptyId: string): TerminalAgent | null
   getModel(ptyId: string): RuntimeHeadlessTerminal | undefined
+  prefersProvider(ptyId: string): boolean
   getOutputSequence(ptyId: string): number
   readWaitScreen(ptyId: string): Promise<RuntimeVisibleTerminalState | null | undefined>
   readInputs(handle: string, ptyId: string, waitText?: string): TerminalWaitPermissionInputs
@@ -77,8 +78,11 @@ export class InteractiveWaitEvidence {
     ptyId: string,
     paneAgent: TerminalAgent | null = this.host.getPaneAgent(ptyId)
   ): TerminalInteractiveWaitEvidence | Promise<TerminalInteractiveWaitEvidence | undefined> {
+    const readAdoptedCodex = paneAgent === 'codex' && this.host.prefersProvider(ptyId)
     const readScreen =
-      (paneAgent === 'claude' || paneAgent === 'copilot') && this.host.getModel(ptyId) !== undefined
+      readAdoptedCodex ||
+      ((paneAgent === 'claude' || paneAgent === 'copilot') &&
+        this.host.getModel(ptyId) !== undefined)
     const immediate = readScreen ? null : this.build(handle, ptyId, 'not-read')
     if (
       immediate &&
@@ -87,12 +91,14 @@ export class InteractiveWaitEvidence {
     ) {
       return immediate
     }
+    // Why: an adopted Codex pane without a current frame has no Claude dialog to rule out.
+    const absent = readScreen && !readAdoptedCodex ? null : 'not-read'
     return this.host
       .readWaitScreen(ptyId)
       .then((screen) =>
         this.host.getPtyId(handle) !== ptyId || screen === undefined
           ? undefined
-          : this.build(handle, ptyId, readScreen ? screen : 'not-read')
+          : this.build(handle, ptyId, (readScreen && screen) || absent)
       )
   }
 

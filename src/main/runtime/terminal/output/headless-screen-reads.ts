@@ -41,6 +41,7 @@ export function createHeadlessScreenReads(
   const paintedReads = new PaintedTerminalReads(
     {
       getModel,
+      prefersProvider,
       getController,
       getLifecycleGeneration,
       isCurrentGeneration: (ptyId, generation) =>

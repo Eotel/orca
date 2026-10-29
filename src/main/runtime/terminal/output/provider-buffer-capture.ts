@@ -269,6 +269,7 @@ export abstract class OrcaRuntimeWithCaptureProviderTerminalBuffer extends OrcaR
     if (controller.hasRendererSerializer && !controller.hasRendererSerializer(ptyId)) {
       return { lines: [] }
     }
+    const generation = this.getPtyLifecycleGeneration(ptyId)
     try {
       // Raw tails can be blank while full-screen TUIs paint visible cells; ask renderer for the active screen.
       const snapshot = await withTimeout(
@@ -276,7 +277,20 @@ export abstract class OrcaRuntimeWithCaptureProviderTerminalBuffer extends OrcaR
         VISIBLE_TERMINAL_SNAPSHOT_TIMEOUT_MS,
         null
       )
-      return (snapshot && (await projectAnsiSnapshot(snapshot))) ?? { lines: [] }
+      if (!snapshot) {
+        return { lines: [] }
+      }
+      // Why: a hidden pane's renderer frame can be hours behind its PTY; an unsequenced one cannot prove otherwise.
+      const isCurrent = (): boolean =>
+        this.getPtyLifecycleGeneration(ptyId) === generation &&
+        (snapshot.seq === undefined
+          ? !this.providerSnapshotPreferredPtys.has(ptyId)
+          : snapshot.seq >= this.getPtyOutputSequence(ptyId))
+      if (!isCurrent()) {
+        return { lines: [] }
+      }
+      const projection = await projectAnsiSnapshot(snapshot)
+      return projection && isCurrent() ? projection : { lines: [] }
     } catch {
       return { lines: [] }
     }

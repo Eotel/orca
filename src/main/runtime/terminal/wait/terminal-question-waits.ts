@@ -13,6 +13,7 @@ export function createTerminalQuestionWaits(
       getPtyId: (handle) => agents.getTerminalAgentStatusPtyId(handle),
       getPaneAgent: (ptyId) => agents.getPaneAgentForTuiIdle(ptyId),
       getModel: (ptyId) => screens.headlessTerminals.get(ptyId),
+      prefersProvider: (ptyId) => screens.prefersProviderSnapshot(ptyId),
       getOutputSequence: (ptyId) => output.getPtyOutputSequence(ptyId),
       readWaitScreen: (ptyId) => screens.terminalScreens.readForWait(ptyId),
       readInputs,

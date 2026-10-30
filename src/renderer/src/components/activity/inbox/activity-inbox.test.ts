@@ -208,7 +208,7 @@ describe('hasActivityInboxAgentAttention', () => {
 
 function thread(overrides: Partial<AgentPaneThread>): AgentPaneThread {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: activityInboxKind reads migration and the status fields only.
-  return { paneKey: 'a', unread: false, ...overrides } as AgentPaneThread
+  return { paneKey: 'a', unread: false, events: [], ...overrides } as AgentPaneThread
 }
 
 describe('activityInboxKind', () => {

@@ -178,11 +178,17 @@ export function activityThreadStatusId(thread: AgentPaneThread): ActivityThreadS
   return row.state === 'done' ? (agentVerdictDisplayMark(row) ?? 'done') : row.state
 }
 
+type SettledThreadRow = AgentMainAgentVerdictSource | { state: 'idle' } | undefined
+
+/** A wait whose pane has ended is closed; an unanswered one stays however old. */
+function settledThreadRow(thread: AgentPaneThread): SettledThreadRow {
+  const row = newestSettledRow(thread)
+  const closed = thread.events.length > 0 && !thread.events.some((event) => event.agentAlive)
+  return closed && (row?.state === 'waiting' || row?.state === 'blocked') ? { state: 'done' } : row
+}
+
 /** What a thread without a live turn shows: its pane's row, else its newest event. */
-function settledThreadRow({
-  paneEntry,
-  latestEvent
-}: AgentPaneThread): AgentMainAgentVerdictSource | { state: 'idle' } | undefined {
+function newestSettledRow({ paneEntry, latestEvent }: AgentPaneThread): SettledThreadRow {
   // Why the pane's row: an answered ask's done predates the blocked event, and a clear can hide it.
   if (paneEntry && isHistoricalActivityState(paneEntry.state)) {
     return paneEntry

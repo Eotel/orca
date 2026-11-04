@@ -8,6 +8,7 @@ import { isTeamUpdatesDisabled, requiredMinimumVersion } from '../releases/updat
 import { UpdateCheckAttempts } from './update-check-attempts'
 import { UpdaterState as BaseUpdaterState } from './updater-state'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected readonly checkAttempts = new UpdateCheckAttempts(() => this.handleStalledUpdateCheck())
@@ -34,7 +35,9 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
   }
 
   protected areBackgroundUpdateChecksEnabled(): boolean {
-    return this.getEffectiveAutomaticUpdateMode() !== 'off'
+    return (
+      !isLocalBuildVersion(app.getVersion()) && this.getEffectiveAutomaticUpdateMode() !== 'off'
+    )
   }
 
   protected isAutomaticDownloadAndInstallEnabled(): boolean {

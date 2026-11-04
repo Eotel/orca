@@ -18,6 +18,7 @@ import type { UpdateStatusPublisher } from '../lifecycle/update-status-publisher
 import { UpdaterCodedError, updaterErrorMessage } from '../lifecycle/updater-coded-error'
 import type { UpdateNudgeCampaign } from '../nudges/update-nudge-campaign'
 import type { UpdateFeed } from '../releases/update-feed'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 import { compareVersions } from '../releases/updater-fallback'
 import {
   ReleaseBuildListCache,
@@ -116,7 +117,7 @@ export class ChosenBuildChecks {
   /** Pin any published channel/tag, including deliberate downgrades that keep the daemon protocol. */
   async checkPinnedBuild(channel: ReleaseChannel, tag: string): Promise<void> {
     const { feed, available, check, status, results, nudges } = this.updater
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isLocalBuildVersion(app.getVersion())) {
       status.send({ state: 'not-available', userInitiated: true })
       return
     }

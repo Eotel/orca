@@ -10,6 +10,7 @@ import type { UpdaterSettings } from '../lifecycle/updater-settings'
 import { isPendingTeamRestart } from '../lifecycle/updater-state'
 import type { UpdateCheckVariant } from '../lifecycle/updater-types'
 import type { UpdateNudgeCampaign } from '../nudges/update-nudge-campaign'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 import type { ReleaseFeedPin } from '../releases/release-feed-pin'
 import type { UpdateFeed } from '../releases/update-feed'
 import { isTeamUpdatesDisabled, managesUpdates } from '../releases/updater-release-policy'
@@ -89,7 +90,7 @@ export class UpdateChecks {
     if (!feed.isRoutine && !teamRules.hold(status.pendingInstallVersion(), false)) {
       return false
     }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isLocalBuildVersion(app.getVersion())) {
       status.send({ state: 'not-available' })
       return false
     }
@@ -205,6 +206,10 @@ export class UpdateChecks {
       return
     }
     feed.restoreRelease()
+    if (isLocalBuildVersion(app.getVersion())) {
+      status.send({ state: 'not-available', userInitiated: true })
+      return
+    }
 
     const targetTag = options?.targetTag?.trim() || undefined
     const checkVariant = settings.checkVariant(options)

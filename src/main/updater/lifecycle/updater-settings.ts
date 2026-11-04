@@ -2,6 +2,7 @@ import { app } from 'electron'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { UpdateCheckOptions } from '../../../shared/updater/update-status-types'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 import {
   isTeamUpdatesDisabled,
   requiredMinimumVersion,
@@ -66,7 +67,7 @@ export class UpdaterSettings {
   }
 
   areBackgroundChecksEnabled(): boolean {
-    return this.effectiveMode() !== 'off'
+    return !isLocalBuildVersion(app.getVersion()) && this.effectiveMode() !== 'off'
   }
 
   isAutomaticDownloadAndInstallEnabled(): boolean {

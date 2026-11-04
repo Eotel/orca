@@ -2,6 +2,7 @@ import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
   managesUpdates,
@@ -282,6 +283,11 @@ export class UpdaterSetup {
     })
 
     registerAutoUpdaterHandlers(createUpdaterHandlerContext(autoUpdater, this.updater))
+
+    // The handlers above still serve the explicit local-build switch.
+    if (isLocalBuildVersion(app.getVersion())) {
+      return
+    }
 
     monitors.start({
       lastUpdateCheckAt: opts?.getLastUpdateCheckAt?.() ?? null,

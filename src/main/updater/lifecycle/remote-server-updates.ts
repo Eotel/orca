@@ -14,6 +14,7 @@ import type { InstallHandoff } from '../install/install-handoff'
 import type { InstallRequests } from '../install/install-requests'
 import type { MacStagingWatch } from '../install/mac-staging-watch'
 import { hasAppImagePathEnvironment } from '../../cli/appimage/appimage-runtime-identity'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 import type { UpdateFeed } from '../releases/update-feed'
 import { chatMoveInstallHeld } from './chat-move-install-hold'
 import type { TeamUpdateRules } from './team-update-rules'
@@ -41,7 +42,7 @@ export class RemoteServerUpdates {
   support(): RemoteServerUpdateSupport {
     const { settings, installs, isUpdaterReady } = this.updater
     const distribution = { kind: 'app' as const, arch: process.arch }
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isLocalBuildVersion(app.getVersion())) {
       return {
         installMode: settings.installMode,
         automatic: false,

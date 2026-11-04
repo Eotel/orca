@@ -7,6 +7,7 @@ import type { UpdaterCodedMessage } from '../../../shared/updater/updater-failur
 import { isTeamUpdatesDisabled, requiredMinimumVersion } from '../releases/updater-release-policy'
 import { UpdaterState as BaseUpdaterState } from './updater-state'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
+import { isLocalBuildVersion } from '../releases/local-build-version'
 
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected isTeamUpdatesDisabled(): boolean {
@@ -31,7 +32,9 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
   }
 
   protected areBackgroundUpdateChecksEnabled(): boolean {
-    return this.getEffectiveAutomaticUpdateMode() !== 'off'
+    return (
+      !isLocalBuildVersion(app.getVersion()) && this.getEffectiveAutomaticUpdateMode() !== 'off'
+    )
   }
 
   protected isAutomaticDownloadAndInstallEnabled(): boolean {

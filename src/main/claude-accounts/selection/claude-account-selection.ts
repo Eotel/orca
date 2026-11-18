@@ -33,7 +33,8 @@ import {
 } from './claude-account-selection-sync'
 import {
   observedClaudeManagedLogin,
-  savedClaudeManagedAccountSummary
+  savedClaudeManagedAccountSummary,
+  summarizeClaudeFolderLogin
 } from './observed-claude-managed-login'
 
 export const CLAUDE_ACCOUNT_FOLDER_IN_USE_MESSAGE =
@@ -45,6 +46,7 @@ export type ClaudeAccountSettings = Pick<
   | 'activeClaudeManagedAccountId'
   | 'activeClaudeManagedAccountIdsByRuntime'
   | 'managedAccountDisplayNames'
+  | 'automaticAccountSwitching'
   | 'automaticAccountSwitchFloors'
 >
 
@@ -136,7 +138,7 @@ export class ClaudeAccountSelection {
     if (login) {
       const settings = this.store.getSettings()
       const observed = observedClaudeManagedLogin(settings.claudeManagedAccounts, account, login)
-      if (observed) {
+      if (observed && settings.automaticAccountSwitching === true) {
         try {
           this.saveSettings({ claudeManagedAccounts: observed })
         } catch (error) {
@@ -149,7 +151,7 @@ export class ClaudeAccountSelection {
         }
         summary = this.savedSummary(saved)
       }
-      return { ...summary, ...login, home }
+      return { ...summary, home, ...summarizeClaudeFolderLogin(summary, login) }
     }
     return this.runtimeAuth.router.coveredBySystemDefault(account.id)
       ? { ...summary, home, runsOnSystemDefault: true }
@@ -157,10 +159,8 @@ export class ClaudeAccountSelection {
   }
 
   private savedSummary(account: ClaudeManagedAccount): ClaudeManagedAccountSummary {
-    return savedClaudeManagedAccountSummary(
-      account,
-      this.store.getSettings().managedAccountDisplayNames
-    )
+    const { managedAccountDisplayNames } = this.store.getSettings()
+    return savedClaudeManagedAccountSummary(account, managedAccountDisplayNames)
   }
 
   async remove(accountId: string): Promise<ClaudeRateLimitAccountsState> {

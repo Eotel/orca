@@ -32,7 +32,8 @@ import {
 } from './claude-account-selection-sync'
 import {
   observedClaudeManagedLogin,
-  savedClaudeManagedAccountSummary
+  savedClaudeManagedAccountSummary,
+  summarizeClaudeFolderLogin
 } from './observed-claude-managed-login'
 
 export const CLAUDE_ACCOUNT_NEEDS_SIGN_IN_MESSAGE =
@@ -47,6 +48,7 @@ export type ClaudeAccountSettings = Pick<
   | 'activeClaudeManagedAccountId'
   | 'activeClaudeManagedAccountIdsByRuntime'
   | 'managedAccountDisplayNames'
+  | 'automaticAccountSwitching'
   | 'automaticAccountSwitchFloors'
 >
 
@@ -136,7 +138,9 @@ export class ClaudeAccountSelection {
     const login = readClaudeFolderLogin(claudeStateFile(home))
     if (login) {
       const settings = this.store.getSettings()
-      const observed = observedClaudeManagedLogin(settings.claudeManagedAccounts, account, login)
+      const observed =
+        settings.automaticAccountSwitching === true &&
+        observedClaudeManagedLogin(settings.claudeManagedAccounts, account, login)
       if (observed) {
         try {
           this.saveSettings({ claudeManagedAccounts: observed })
@@ -150,7 +154,7 @@ export class ClaudeAccountSelection {
         }
         summary = this.savedSummary(saved)
       }
-      return { ...summary, ...login, home }
+      return { ...summary, home, ...summarizeClaudeFolderLogin(summary, login) }
     }
     return this.runtimeAuth.router.coveredBySystemDefault(account.id)
       ? { ...summary, home, runsOnSystemDefault: true }

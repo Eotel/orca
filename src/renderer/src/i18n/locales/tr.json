@@ -28230,7 +28230,8 @@
         "about": "Claude kullanım kontrolleri hakkında"
       },
       "organizationSuffix": "Kuruluş ···{{suffix}}",
-      "personalOrganization": "Kişisel"
+      "personalOrganization": "Kişisel",
+      "addedAs": "{{value0}} olarak eklendi"
     },
     "codex": {
       "usageSignInLabel": "Oturum kapalı",

@@ -28244,7 +28244,8 @@
         "about": "Über Claude-Nutzungsprüfungen"
       },
       "organizationSuffix": "Organisation ···{{suffix}}",
-      "personalOrganization": "Persönlich"
+      "personalOrganization": "Persönlich",
+      "addedAs": "Hinzugefügt als {{value0}}"
     },
     "codex": {
       "usageSignInLabel": "Abgemeldet",

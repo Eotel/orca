@@ -27610,7 +27610,8 @@
         "about": "Acerca de las consultas de uso de Claude"
       },
       "organizationSuffix": "Organización ···{{suffix}}",
-      "personalOrganization": "Personal"
+      "personalOrganization": "Personal",
+      "addedAs": "Agregada como {{value0}}"
     },
     "codex": {
       "usageSignInLabel": "Sesión cerrada",

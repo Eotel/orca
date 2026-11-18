@@ -32,3 +32,26 @@ export function getClaudeAccountOrganizationLabel(
     t('accounts.claude.organizationSuffix', 'Organization ···{{suffix}}', { suffix })
   )
 }
+
+/** Names the login an account was added with once its folder signs in to another one. */
+export function getClaudeAccountAddedAsHint(
+  account: Pick<ClaudeManagedAccountSummary, 'email' | 'addedAs'>
+): string | null {
+  const addedAs = account.addedAs
+  if (!addedAs) {
+    return null
+  }
+  // One email can hold logins in two organizations; then only the organization tells them apart.
+  const sameEmail = addedAs.email.trim().toLowerCase() === account.email.trim().toLowerCase()
+  return translate('accounts.claude.addedAs', 'Added as {{value0}}', {
+    value0: sameEmail ? (addedAs.organizationName ?? addedAs.email) : addedAs.email
+  })
+}
+
+/** The switcher row's hint field for {@link getClaudeAccountAddedAsHint}. */
+export function claudeAccountAddedAsHintField(
+  account: Pick<ClaudeManagedAccountSummary, 'email' | 'addedAs'>
+): { hint?: string } {
+  const hint = getClaudeAccountAddedAsHint(account)
+  return hint ? { hint } : {}
+}

@@ -6,7 +6,7 @@ import {
   getManagedAccountDisplayName,
   type ManagedAccountDisplayNames
 } from '../../../shared/agent-accounts/managed-account-display-names'
-import type { ClaudeFolderLogin } from '../sign-in/claude-account-folder'
+import { isSameClaudeLogin, type ClaudeFolderLogin } from '../sign-in/claude-account-folder'
 
 export function observedClaudeManagedLogin(
   accounts: ClaudeManagedAccount[],
@@ -42,5 +42,21 @@ export function savedClaudeManagedAccountSummary(
     createdAt: account.createdAt,
     updatedAt: account.updatedAt,
     lastAuthenticatedAt: account.lastAuthenticatedAt
+  }
+}
+
+/** A folder's login as the account list shows it, naming the saved login it replaced. */
+export function summarizeClaudeFolderLogin(
+  saved: Pick<ClaudeManagedAccountSummary, 'email' | 'organizationUuid' | 'organizationName'>,
+  login: ClaudeFolderLogin
+): Pick<
+  ClaudeManagedAccountSummary,
+  'email' | 'organizationUuid' | 'organizationName' | 'addedAs'
+> {
+  return {
+    ...login,
+    ...(isSameClaudeLogin(saved, login)
+      ? {}
+      : { addedAs: { email: saved.email, organizationName: saved.organizationName ?? null } })
   }
 }

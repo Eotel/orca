@@ -25,7 +25,10 @@ import { AccountRenameButton, renameTargetFor } from '../account-rename-button'
 import { AccountCard, AccountCardTag } from '../account-card'
 import { AccountRowActionButton } from '../provider-account-list'
 import { getObservedAccountPlan } from '@/lib/provider-accounts/observed-account-plans'
-import { getClaudeAccountOrganizationLabel } from '@/lib/provider-accounts/claude-account-label'
+import {
+  getClaudeAccountAddedAsHint,
+  getClaudeAccountOrganizationLabel
+} from '@/lib/provider-accounts/claude-account-label'
 
 export function renderClaudeAccountRow(
   account: ClaudeRateLimitAccountsState['accounts'][number],
@@ -85,7 +88,7 @@ export function renderClaudeAccountRow(
           organization,
           t('accounts.claude.signInRequired', 'Sign in again to use this account')
         ]
-      : [organization, plan, namedEmail]
+      : [getClaudeAccountAddedAsHint(account), organization, plan, namedEmail]
   )
   const lastSignedInTitle = account.lastAuthenticatedAt
     ? t('accounts.lastSignedInTooltip', 'Last signed in: {{value0}}', {

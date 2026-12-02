@@ -19,6 +19,7 @@ import {
   hasLaunchModelFlags,
   getAgentLaunchCapabilities,
   type CliAgentLaunch,
+  CODEX_PLUGINS_UNSUPPORTED_MESSAGE,
   SURFACE_UNSUPPORTED_MESSAGE
 } from '../agents/agent-launch-request'
 import { formatWorktreeShow } from './workspace-format'
@@ -67,6 +68,9 @@ export async function createWorktreeWithAgent(args: {
     }
     if (launch.surface) {
       throw new RuntimeClientError('incompatible_runtime', SURFACE_UNSUPPORTED_MESSAGE)
+    }
+    if (launch.codexPlugins) {
+      throw new RuntimeClientError('incompatible_runtime', CODEX_PLUGINS_UNSUPPORTED_MESSAGE)
     }
     const params = {
       ...create,

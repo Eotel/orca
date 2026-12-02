@@ -11,6 +11,7 @@ import {
   NATIVE_CHAT_SCRATCH_DIR_ENV
 } from '../../../native-chat/conversation-files/native-chat-visuals-delivery'
 import type { CodexAppServerLaunch } from '../codex-app-server-connection'
+import { isCodexPluginEnabledConfig } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
 
 /** Per-chat keys: each thread gets them through shell_environment_policy.set, never the shared env. */
 const PER_CHAT_ENV_KEYS = [
@@ -57,7 +58,9 @@ export async function codexSharedServerSpec(
 ): Promise<CodexSharedServerSpec> {
   const generation = await launchGeneration(launch, codexVersion)
   // A --config value may be a path Codex resolves from its folder, so such a launch keeps its own.
-  const cwd = configValues(launch.args).some((value) => !isOrcaHooksState(value))
+  const cwd = configValues(launch.args).some(
+    (value) => !isOrcaHooksState(value) && !isCodexPluginEnabledConfig(value)
+  )
     ? launch.cwd
     : sharedServerFolder(launch)
   const env = { ...launch.env }

@@ -16,8 +16,14 @@ import {
   AGENT_LAUNCH_LOCAL_PRESENTATION_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_REPLAY_REQUIRED_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY,
-  AGENT_LAUNCH_PI_MODEL_RUNTIME_CAPABILITY
+  AGENT_LAUNCH_PI_MODEL_RUNTIME_CAPABILITY,
+  AGENT_LAUNCH_CODEX_PLUGINS_RUNTIME_CAPABILITY
 } from '../../shared/agent-launch/contracts/agent-launch-runtime-capability'
+import {
+  CODEX_OPTIONAL_PLUGINS,
+  isCodexOptionalPlugin,
+  type CodexOptionalPlugin
+} from '../../shared/agent-launch/startup/codex-plugin-defaults'
 import { createStructuredAgentSessionOperationId } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { parseAgentSessionOperationTimestamp } from '../../shared/agent-session/lifecycle/operations/agent-session-host-authority'
 import type { RuntimeStatus } from '../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -25,6 +31,7 @@ import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../shared/agent-launch/catalog/tui-agent-config'
 import {
   getOptionalStringFlag,
+  getRepeatedStringFlag,
   getRequiredStringFlag,
   getRequiredStringFlagAllowingEmpty,
   rejectValuelessFlag
@@ -47,6 +54,7 @@ export type CliAgentLaunch = {
   sessionOptions?: Record<string, string>
   operationId?: string
   surface?: AgentLaunchSurface
+  codexPlugins?: CodexOptionalPlugin[]
 }
 
 function readSurfaceFlag(flags: Flags): AgentLaunchSurface | undefined {
@@ -59,6 +67,24 @@ function readSurfaceFlag(flags: Flags): AgentLaunchSurface | undefined {
     throw new RuntimeClientError('invalid_argument', '--surface must be one of: chat, terminal')
   }
   return known
+}
+
+function readCodexPluginFlags(flags: Flags, agent: TuiAgent): CodexOptionalPlugin[] | undefined {
+  if (!flags.has('codex-plugin')) {
+    return undefined
+  }
+  if (agent !== 'codex') {
+    throw new RuntimeClientError('invalid_argument', '--codex-plugin requires --agent codex')
+  }
+  const names = getRepeatedStringFlag(flags, 'codex-plugin')
+  const plugins = names.filter(isCodexOptionalPlugin)
+  if (plugins.length === 0 || plugins.length !== names.length) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `--codex-plugin must be one of: ${CODEX_OPTIONAL_PLUGINS.join(', ')}`
+    )
+  }
+  return [...new Set(plugins)]
 }
 
 export function parseCliAgent(value: string): TuiAgent {
@@ -93,9 +119,11 @@ export function readCliAgentLaunch(
     throw new RuntimeClientError('invalid_argument', 'Malformed --retry-launch operation ID')
   }
   const surface = readSurfaceFlag(flags)
+  const codexPlugins = readCodexPluginFlags(flags, agent)
   return {
     agent,
     ...(surface ? { surface } : {}),
+    ...(codexPlugins ? { codexPlugins } : {}),
     ...(operationId ? { operationId } : {}),
     ...(typeof prompt === 'string' && prompt.trim()
       ? { prompt: { text: prompt, delivery: 'submit' as const } }
@@ -138,6 +166,15 @@ export async function callAgentLaunch(
     throw new RuntimeClientError(
       'incompatible_runtime',
       'This Orca host cannot safely carry launch prompts. Update Orca on the execution host.'
+    )
+  }
+  if (
+    launch.codexPlugins &&
+    !capabilities.includes(AGENT_LAUNCH_CODEX_PLUGINS_RUNTIME_CAPABILITY)
+  ) {
+    throw new RuntimeClientError(
+      'incompatible_runtime',
+      'This Orca host cannot turn Codex plugins on for one launch. Update Orca on the execution host, or omit --codex-plugin.'
     )
   }
   if (launch.surface && !capabilities.includes(AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY)) {

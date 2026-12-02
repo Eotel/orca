@@ -71,6 +71,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   options?: Readonly<Record<string, string>>
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
+  /** Recorded on the new chat; agent.launch fingerprints the request that chose them. */
+  launchArgs?: readonly string[]
   firstMessage?: StructuredAgentSessionFirstMessage
   atRest?: boolean
   beforeFirstMessage?: () => void | Promise<void>
@@ -149,6 +151,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
+      ...(args.launchArgs ? { launchArgs: [...args.launchArgs] } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
       envelope: { ...args.envelope, payloadFingerprint: hostFingerprint }
@@ -284,6 +287,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   atRest?: true
   /** False publishes no tab; use `createBackgroundStructuredAgentSession`, which also keeps a restart from restoring one. */
   publishTab?: false
+  launchArgs?: readonly string[]
   firstMessage?: StructuredAgentSessionFirstMessage
   signal?: AbortSignal
   beforeFirstMessage?: () => void | Promise<void>

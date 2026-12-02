@@ -61,6 +61,7 @@ export function agentLaunchSurfaceFactory(
       tabId,
       withoutPrompt,
       firstMessage,
+      launchArgs,
       signal
     }) => {
       const sessionId = requested ?? createOrcaSessionId(randomUUID)
@@ -112,6 +113,7 @@ export function agentLaunchSurfaceFactory(
         ...(tabId ? { tabId } : {}),
         ...(atRest ? { atRest: true as const } : {}),
         ...(firstMessage ? { firstMessage } : {}),
+        ...(launchArgs ? { launchArgs } : {}),
         ...(signal ? { signal } : {}),
         activate:
           !callerPresentsSurface &&
@@ -140,6 +142,7 @@ export function agentLaunchSurfaceFactory(
       agent,
       startupPrompt,
       agentArgs,
+      extraAgentArgs,
       cwd,
       launchSource,
       paneKey,
@@ -173,6 +176,7 @@ export function agentLaunchSurfaceFactory(
             }
           : {}),
         ...(agentArgs !== undefined ? { agentArgs } : {}),
+        ...(extraAgentArgs ? { extraAgentArgs } : {}),
         ...(cwd ? { cwd } : {}),
         // The model the user picked outranks configured args here too, as it does on a chat.
         ...(launchPreferences ? { launchPreferences } : {}),

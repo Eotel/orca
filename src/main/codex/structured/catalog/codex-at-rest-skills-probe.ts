@@ -1,3 +1,4 @@
+import { withCodexPluginDefaults } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
 import { delayUnlessAborted } from '../../../../shared/concurrency/abort-aware-delay'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import * as Pools from './codex-at-rest-skills-probe-pools'
@@ -93,7 +94,10 @@ export function createCodexAtRestSkillCatalog(deps: CodexAtRestSkillsDeps): AtRe
       const args = [
         ...prefixArgs,
         ...codexStructuredLaunchArgs(
-          await waitForPromiseWithSignal(Promise.resolve(deps.resolveLaunchArgs()), signal)
+          withCodexPluginDefaults(
+            await waitForPromiseWithSignal(Promise.resolve(deps.resolveLaunchArgs()), signal),
+            record.launchArgs
+          )
         )
       ]
       if (!isCurrent()) {

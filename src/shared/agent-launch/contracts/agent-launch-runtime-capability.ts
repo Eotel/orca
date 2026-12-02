@@ -84,6 +84,11 @@ export const AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY =
 // structured chats at rest without submitting. Older hosts drop terminal drafts on agent.launch.
 export const AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY = 'agent.launch.draft-prompt.v1' as const
 
+// Host-advertised: reads `codexPlugins`, the Codex plugins a launch turns back on. Older hosts strip
+// the field and start Codex with its own plugin set.
+export const AGENT_LAUNCH_CODEX_PLUGINS_RUNTIME_CAPABILITY =
+  'agent.launch.codex-plugins.v1' as const
+
 export const AGENT_LAUNCH_RUNTIME_CAPABILITIES = [
   AGENT_LAUNCH_CHAT_OPTIONS_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETTINGS_CAPABILITY,
@@ -105,5 +110,6 @@ export const AGENT_LAUNCH_RUNTIME_CAPABILITIES = [
   AGENT_LAUNCH_DSH_MODEL_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_PLAIN_SESSION_ID_RUNTIME_CAPABILITY,
   AGENT_LAUNCH_SETUP_TRUST_MISMATCH_RUNTIME_CAPABILITY,
-  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY
+  AGENT_LAUNCH_DRAFT_PROMPT_RUNTIME_CAPABILITY,
+  AGENT_LAUNCH_CODEX_PLUGINS_RUNTIME_CAPABILITY
 ] as const

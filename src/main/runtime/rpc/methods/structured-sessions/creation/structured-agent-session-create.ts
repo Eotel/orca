@@ -71,6 +71,8 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   options?: Readonly<Record<string, string>>
   /** Use the caller-reserved tab id at publication; absent, derive the legacy id. Keep it outside launch fingerprints. */
   tabId?: string
+  /** Recorded on the new chat; agent.launch fingerprints the request that chose them. */
+  launchArgs?: readonly string[]
   firstMessage?: StructuredAgentSessionFirstMessage
   atRest?: boolean
   userConversationName?: string
@@ -150,6 +152,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       ...resolvedAttach,
       ...(picked ? { options: picked } : {}),
       ...(args.tabId ? { surfaceTabId: args.tabId } : {}),
+      ...(args.launchArgs ? { launchArgs: [...args.launchArgs] } : {}),
       provider: resolved.provider,
       agent: resolved.agent,
       envelope: { ...args.envelope, payloadFingerprint: hostFingerprint }
@@ -298,6 +301,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   person: NewChatTabPerson
   stampsActsFor?: true
   author?: ChatAuthor
+  launchArgs?: readonly string[]
   firstMessage?: StructuredAgentSessionFirstMessage
   signal?: AbortSignal
   userConversationName?: string
@@ -310,15 +314,13 @@ export async function createStructuredAgentSessionForWorktree(args: {
     : args.envelope
   const { signal, beforeDelivery } = args
   // An aborted launch also withdraws the opening message once founding is under way.
-  const deliverable = signal
-    ? () => !signal.aborted && (beforeDelivery?.() ?? true)
-    : beforeDelivery
+  const deliver = signal ? () => !signal.aborted && (beforeDelivery?.() ?? true) : beforeDelivery
   const prepared = await resolveUncommittedStructuredCreate(
     () =>
       prepareStructuredAgentSessionCreateForWorktree({
         ...args,
         envelope,
-        ...(deliverable ? { beforeDelivery: deliverable } : {})
+        ...(deliver ? { beforeDelivery: deliver } : {})
       }),
     args.agent
   )

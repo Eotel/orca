@@ -239,7 +239,7 @@ describe('host-local remote viewer clipboard env (#74772)', () => {
         }).trim()
         expect(out).toBe(
           [
-            `SSH_CONNECTION=${CODEX_REMOTE_VIEWER_SSH_CONNECTION} ARGS=-c shell_environment_policy.set.SSH_CONNECTION=''`,
+            `SSH_CONNECTION=${CODEX_REMOTE_VIEWER_SSH_CONNECTION} ARGS=-c shell_environment_policy.set.SSH_CONNECTION='' -c plugins._default.enabled=true -c plugins.codex-security@openai-curated-remote.enabled=false -c plugins.data-analytics@openai-curated-remote.enabled=false`,
             'AFTER=<unset>'
           ].join('\n')
         )

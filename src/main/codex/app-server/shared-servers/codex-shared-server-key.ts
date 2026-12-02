@@ -15,6 +15,7 @@ import { parseCodexCliVersion } from '../../../../shared/agent-launch/startup/co
 import type { CodexLaunchAccountBinding } from '../codex-app-server-connection-types'
 import type { CodexAppServerLaunch } from '../codex-app-server-connection'
 import { parseTomlKeyPath } from '../../configuration/toml/config-toml-key-path'
+import { isCodexPluginEnabledConfig } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
 
 const THREAD_UNLOAD_DELAY = 'thread_unload_delay_secs'
 
@@ -94,7 +95,9 @@ export async function codexSharedServerSpec(
       ? [...launch.args.slice(0, -1), '-c', `${THREAD_UNLOAD_DELAY}=0`, 'app-server']
       : launch.args
   // A --config value may be a path Codex resolves from its folder, so such a launch keeps its own.
-  const cwd = configs.some((value) => !isOrcaHooksState(value))
+  const cwd = configs.some(
+    (value) => !isOrcaHooksState(value) && !isCodexPluginEnabledConfig(value)
+  )
     ? launch.cwd
     : sharedServerFolder(launch)
   const env = { ...launch.env }

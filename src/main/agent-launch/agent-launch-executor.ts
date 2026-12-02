@@ -41,6 +41,7 @@ import {
 import {
   AgentLaunchStructuredSessionRefusedError,
   assertTerminalLaunchAdmissible,
+  structuredLaunchInputs,
   terminalLaunchInputs,
   type AgentLaunchStructuredSurface,
   type AgentLaunchWorkspaceFactory
@@ -278,9 +279,7 @@ async function createSurface(
     const session = await surfaces.createStructuredSession({
       worktreeId: workspace.worktreeId,
       agent: intent.agent,
-      ...(intent.sessionOptions ? { options: intent.sessionOptions } : {}),
-      ...(intent.chatOptions ? { chatOptions: intent.chatOptions } : {}),
-      ...(intent.sessionId ? { sessionId: intent.sessionId } : {}),
+      ...structuredLaunchInputs(intent),
       ...(reservedTabId ? { tabId: reservedTabId } : {}),
       ...launchPromptCreateInputs(intent, execution.signal)
     })

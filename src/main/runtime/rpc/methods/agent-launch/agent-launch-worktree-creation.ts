@@ -59,6 +59,7 @@ export function agentLaunchWorkspaceFactory(
       startupPrompt,
       startupDraft,
       agentArgs,
+      extraAgentArgs,
       cwd,
       launchSource,
       paneKey,
@@ -113,6 +114,7 @@ export function agentLaunchWorkspaceFactory(
             context
           ),
           ...(agentArgs !== undefined ? { startupAgentArgs: agentArgs } : {}),
+          ...(extraAgentArgs ? { startupExtraAgentArgs: extraAgentArgs } : {}),
           ...(startupPrompt
             ? {
                 onStartupPromptCarry: (carried: boolean) => {

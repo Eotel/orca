@@ -142,6 +142,9 @@ export function hasLaunchModelFlags(flags: Flags): boolean {
 export const SURFACE_UNSUPPORTED_MESSAGE =
   'This Orca host cannot start an agent as a chat or a terminal on request. Update Orca on the execution host, or omit --surface.'
 
+export const CODEX_PLUGINS_UNSUPPORTED_MESSAGE =
+  'This Orca host cannot turn Codex plugins on for one launch. Update Orca on the execution host, or omit --codex-plugin.'
+
 export async function getAgentLaunchCapabilities(
   client: RuntimeClient
 ): Promise<readonly string[] | null> {
@@ -174,10 +177,7 @@ export async function callAgentLaunch(
     launch.codexPlugins &&
     !capabilities.includes(AGENT_LAUNCH_CODEX_PLUGINS_RUNTIME_CAPABILITY)
   ) {
-    throw new RuntimeClientError(
-      'incompatible_runtime',
-      'This Orca host cannot turn Codex plugins on for one launch. Update Orca on the execution host, or omit --codex-plugin.'
-    )
+    throw new RuntimeClientError('incompatible_runtime', CODEX_PLUGINS_UNSUPPORTED_MESSAGE)
   }
   if (launch.surface && !capabilities.includes(AGENT_LAUNCH_SURFACE_RUNTIME_CAPABILITY)) {
     throw new RuntimeClientError('incompatible_runtime', SURFACE_UNSUPPORTED_MESSAGE)

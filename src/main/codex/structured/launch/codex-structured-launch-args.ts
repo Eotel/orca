@@ -3,6 +3,7 @@ import {
   CODEX_FILE_AUTH_STORE_ARGS
 } from '../../../codex-cli/codex-read-only-app-server-args'
 import { isPerAccountManagedCodexHome } from '#shared/ai-vault/resume/ai-vault-resume-preparation'
+import { withCodexPluginDefaults } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
 import { CODEX_PERMISSION_CONFIG_ROOTS } from '../../../../shared/agent-launch/permissions/agent-permission-args'
 import { parse as parseToml } from 'smol-toml'
@@ -124,7 +125,8 @@ export function codexAppServerArgs(
   prefixArgs: readonly string[],
   codexHome: string,
   userArgs: readonly string[],
-  readOnly: boolean,
+  record: { launchArgs?: readonly string[] },
+  basis: { readOnly: unknown },
   /** Known from the selection: an account home behind a symlink has another path. */
   onManagedAccount: boolean
 ): string[] {
@@ -134,8 +136,8 @@ export function codexAppServerArgs(
       ? CODEX_FILE_AUTH_STORE_ARGS
       : []),
     ...codexOrcaHooksOffArgs(codexHome),
-    ...userArgs,
-    ...(readOnly ? CODEX_DISABLE_PLUGINS_ARGS : []),
+    ...withCodexPluginDefaults(userArgs, record.launchArgs),
+    ...(basis.readOnly ? CODEX_DISABLE_PLUGINS_ARGS : []),
     'app-server'
   ]
 }

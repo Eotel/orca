@@ -7,6 +7,7 @@ import {
   ORCA_IMAGE_PROTOCOL_ENV,
   ORCA_IMAGE_PROTOCOL_VALUE
 } from '../../../terminal/images/terminal-image-protocol'
+import { CODEX_PLUGIN_DEFAULT_CONFIGS } from '../../../agent-launch/startup/codex-plugin-default-configs'
 
 // Embed launch-prep/--no-daemon wrappers on all hosts. Codex 0.156+ otherwise shares CODEX_HOME servers with the first tab’s Orca hooks/env and lifetime (#22873). agents/queue/--remote require sharing; any -c opts out.
 const CODEX_SHARED_SERVER_ARGS = ['agents', 'queue', '--remote'] as const
@@ -36,6 +37,9 @@ const ACCOUNT_HOME_MARKER = '.orca-managed-home'
 const identitySetArg = (key: string, value: string): string =>
   `shell_environment_policy.set.${key}='${value}'`
 
+// Shared-server subcommands run on a server Codex already configured, so only own launches get them.
+const pluginDefaultWords = CODEX_PLUGIN_DEFAULT_CONFIGS.map((config) => `-c '${config}'`).join(' ')
+
 export function getPosixCodexShellLaunchPreflight(): string {
   return `# Why: a typed alias expands inside the shell, after pane launch prep.
 # Why unalias inside the substitution: an alias named codex makes command -v
@@ -49,7 +53,7 @@ if ! typeset -f codex >/dev/null 2>&1 && [[ -n "\${__orca_codex_binary:-}" && -x
   # which otherwise rewrites this header at parse time and aborts the whole file.
   function codex {
     # Why local: zsh's warn_create_global warns for each global a function creates.
-    local __orca_codex_arg __orca_codex_isolate="\${ORCA_CODEX_ISOLATE:-1}" __orca_codex_identity="\${ORCA_CODEX_ISOLATE:-1}"
+    local __orca_codex_arg __orca_codex_isolate="\${ORCA_CODEX_ISOLATE:-1}" __orca_codex_identity="\${ORCA_CODEX_ISOLATE:-1}" __orca_codex_plugins=1
     if [[ "\${${REMOTE_VIEWER_CLIPBOARD_ENV}:-}" == 1 && -z "\${SSH_CONNECTION+x}" && -z "\${SSH_TTY+x}" ]]; then
       local -x SSH_CONNECTION='${CODEX_REMOTE_VIEWER_SSH_CONNECTION}'
     fi
@@ -59,9 +63,10 @@ if ! typeset -f codex >/dev/null 2>&1 && [[ -n "\${__orca_codex_binary:-}" && -x
     for __orca_codex_arg in "$@"; do
       case "$__orca_codex_arg" in
         --no-daemon) __orca_codex_isolate=0 ;;
-        ${CODEX_SHARED_SERVER_ARGS.join('|')}|--remote=*) __orca_codex_isolate=0 __orca_codex_identity=0 ;;
+        ${CODEX_SHARED_SERVER_ARGS.join('|')}|--remote=*) __orca_codex_isolate=0 __orca_codex_identity=0 __orca_codex_plugins=0 ;;
       esac
     done
+    [[ "$__orca_codex_plugins" == 0 ]] || set -- ${pluginDefaultWords} "$@"
     if [[ "$__orca_codex_identity" != 0 ]]; then
 ${CODEX_COMMAND_IDENTITY_ENV_KEYS.map((key) => `      [[ -z "\${${key}:-}" || "\${${key}}" == *"'"* ]] || set -- -c "${identitySetArg(key, `\${${key}}`)}" "$@"`).join('\n')}
       [[ "\${SSH_CONNECTION:-}" != '${CODEX_REMOTE_VIEWER_SSH_CONNECTION}' ]] || set -- -c "${CLEAR_SSH_MARKER_ARG}" "$@"
@@ -93,6 +98,7 @@ if test "$__orca_codex_type" = file
     if test -x "$ORCA_CODEX_LAUNCH_PREFLIGHT"
       command "$ORCA_CODEX_LAUNCH_PREFLIGHT" agent hooks prepare-codex >/dev/null 2>&1; or true
     end
+    not string match -qr -- '${CODEX_SHARED_SERVER_ARG_PATTERN}' $argv; and set argv ${pluginDefaultWords} $argv
     if test "$ORCA_CODEX_ISOLATE" != 0; and not string match -qr -- '${CODEX_SHARED_SERVER_ARG_PATTERN}' $argv
 ${CODEX_COMMAND_IDENTITY_ENV_KEYS.map((key) => `      test -n "$${key}"; and not string match -q -- "*'*" "$${key}"; and set argv -c "${identitySetArg(key, `$${key}`)}" $argv`).join('\n')}
       if test "$SSH_CONNECTION" = '${CODEX_REMOTE_VIEWER_SSH_CONNECTION}'; or begin; test "$${REMOTE_VIEWER_CLIPBOARD_ENV}" = 1; and not set -q SSH_CONNECTION; and not set -q SSH_TTY; end
@@ -158,6 +164,7 @@ export function getPowerShellCodexShellLaunchPreflight(): string {
             $m = "$env:ORCA_CODEX_HOME/${ACCOUNT_HOME_MARKER}"
             if ($env:ORCA_CODEX_HOME -and (Test-Path -LiteralPath $m, "$m-linked") -eq $true) { $c += '-c', '${MANAGED_HOME_FILE_AUTH_STORE_ARG}' }
         }
+        if (!($args -cmatch '${CODEX_SHARED_SERVER_ARG_PATTERN}')) { $c += ${CODEX_PLUGIN_DEFAULT_CONFIGS.map((config) => `'-c','${config}'`).join(',')} }
         $a = @(__OrcaEscapeNativeArgs $e ($c + $args))
         if ($r) { $env:SSH_CONNECTION = '${CODEX_REMOTE_VIEWER_SSH_CONNECTION}' }
         $w = $env:${ORCA_IMAGE_PROTOCOL_ENV} -ceq '${ORCA_IMAGE_PROTOCOL_VALUE}' -and !(Test-Path Env:KITTY_WINDOW_ID)

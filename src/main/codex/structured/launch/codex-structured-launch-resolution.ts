@@ -285,7 +285,8 @@ export function codexStructuredLaunchPart(
           prefixArgs,
           codexHome,
           args,
-          Boolean(basis.readOnly),
+          record,
+          basis,
           launchAccount.route === 'managed'
         ),
         codexHome: accountHome.path,

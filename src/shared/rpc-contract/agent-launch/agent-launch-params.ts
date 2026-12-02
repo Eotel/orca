@@ -2,6 +2,7 @@
  * The host honors an explicit surface or refuses it; migrated worktree.create startup-agent fields are stripped. */
 
 import { AGENT_LAUNCH_SURFACES } from '../../agent-launch/contracts/agent-launch-surface'
+import { CODEX_OPTIONAL_PLUGINS } from '../../agent-launch/startup/codex-plugin-defaults'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { isAgentSessionOptions } from '../../agent-session/lifecycle/agent-session-record'
@@ -113,7 +114,9 @@ export const AgentLaunch = lazyZodSchema(() =>
     nativeChatDefault: z.boolean().optional(),
     /** Explicit terminal runs CLI; proven-unsupported chat refuses before creation. Inside replay identity; unknown
      * values refuse. Clients must gate on agent.launch.surface.v1 because older hosts strip this field. */
-    surface: z.enum(AGENT_LAUNCH_SURFACES).optional()
+    surface: z.enum(AGENT_LAUNCH_SURFACES).optional(),
+    /** Codex plugins this launch turns back on; clients gate on agent.launch.codex-plugins.v1. */
+    codexPlugins: z.array(z.enum(CODEX_OPTIONAL_PLUGINS)).min(1).optional()
   })
 )
 

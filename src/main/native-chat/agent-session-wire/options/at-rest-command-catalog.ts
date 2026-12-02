@@ -149,14 +149,15 @@ export class AtRestCommandCatalog implements StructuredAgentSessionAtRestCommand
     return () => this.listeners.delete(listener)
   }
 
-  // Folder pins and accounts can expose different skills.
+  // Folder pins, accounts and launch args (Codex plugin opt-ins) can expose different skills.
   private key(record: AgentSessionRecord): string {
     return JSON.stringify([
       record.provider,
       // A selected account changes through retireContext, not per chat.
       this.source.resolveAccountHome ? null : record.accountHome,
       record.location.workspaceId,
-      agentSessionPinnedLaunchDirectory(record)
+      agentSessionPinnedLaunchDirectory(record),
+      record.launchArgs ?? null
     ])
   }
 

@@ -21,6 +21,7 @@ import {
   structuredOnlyModelLaunchRefusal
 } from '../../shared/agent-launch/choices/agent-launch-model-preferences'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
+import { codexPluginLaunchOptIns } from '../../shared/agent-launch/startup/codex-plugin-defaults'
 import { assertOpenCodeModelLaunchPreferencesAbsent } from '../opencode/model-launch/opencode-model-startup-plan'
 
 /** Inject creation so orchestration can add subscriptions without duplicating launch sequencing. */
@@ -36,6 +37,8 @@ export type AgentLaunchSurfaceFactory = {
     tabId?: string
     /** Keep chat idle until the caller submits its first message. */
     withoutPrompt?: true
+    /** Recorded on the chat, so a resumed chat starts with the same Codex plugins. */
+    launchArgs?: readonly string[]
     firstMessage?: StructuredAgentSessionFirstMessage
     signal?: AbortSignal
   }): Promise<AgentLaunchStructuredSurface>
@@ -49,6 +52,8 @@ export type AgentLaunchSurfaceFactory = {
     startupDraft?: string
     /** Replaces the settings default for this launch only; `null` means no arguments at all. */
     agentArgs?: string | null
+    /** Appended after the arguments, so they win over the defaults Orca's shell function adds. */
+    extraAgentArgs?: string
     cwd?: string
     launchSource?: string
     /** Caller-minted pane; reject with AgentLaunchPaneAlreadyLiveError if live. */
@@ -115,6 +120,7 @@ export type AgentLaunchWorkspaceFactory = {
     /** Legacy delivery lets the create own all prompt lengths and agents. */
     legacyPrompt?: AgentLaunchPrompt
     agentArgs?: string | null
+    extraAgentArgs?: string
     cwd?: string
     launchSource?: string
     paneKey?: string
@@ -176,14 +182,27 @@ export function assertTerminalLaunchAdmissible(
   }
 }
 
+/** What a chat launch passes on besides its prompt and placement. */
+export function structuredLaunchInputs(intent: AgentLaunchIntent) {
+  const optIns = codexPluginLaunchOptIns(intent)
+  return {
+    ...(intent.sessionOptions ? { options: intent.sessionOptions } : {}),
+    ...(intent.chatOptions ? { chatOptions: intent.chatOptions } : {}),
+    ...(intent.sessionId ? { sessionId: intent.sessionId } : {}),
+    ...(optIns ? { launchArgs: optIns.launchArgs } : {})
+  }
+}
+
 /** What every route that builds a terminal agent passes on, so the startup terminal of a new
  *  workspace and the terminal of an existing one start the same agent. */
 export function terminalLaunchInputs(intent: AgentLaunchIntent) {
+  const optIns = codexPluginLaunchOptIns(intent)
   return {
     // Projected for this agent by each terminal builder, which keeps only what has a flag.
     options: terminalLaunchOptions(intent),
     // `null` is a value the caller meant, so this tests for absence rather than falsiness.
     ...(intent.agentArgs !== undefined ? { agentArgs: intent.agentArgs } : {}),
+    ...(optIns ? { extraAgentArgs: optIns.extraAgentArgs } : {}),
     ...(intent.cwd ? { cwd: intent.cwd } : {}),
     ...(intent.launchSource ? { launchSource: intent.launchSource } : {}),
     ...(intent.paneKey ? { paneKey: intent.paneKey } : {}),

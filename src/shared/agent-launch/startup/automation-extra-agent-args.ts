@@ -17,6 +17,7 @@ import {
 } from './tui-agent-startup-shell'
 import type { TuiAgent } from '../catalog/tui-agent'
 import { TUI_AGENT_DISPLAY_NAMES } from '../catalog/tui-agent-display-names'
+import { CODEX_PLUGIN_OPT_IN_EXTRA_ARG_OPTION } from './codex-plugin-defaults'
 
 export const EXTRA_AGENT_ARGS_MAX_BYTES = 4096
 export const EXTRA_AGENT_ARGS_HOST_UPDATE_REQUIRED =
@@ -35,6 +36,8 @@ type ExtraAgentArgOption = {
   values?: readonly string[]
   /** The CLI reads only `--flag value`, so `--flag=value` is split. */
   separateValue?: true
+  /** Accepted, but not shown as an example of what to type. */
+  omitFromPlaceholder?: true
 }
 
 const MODEL_OPTION = { kind: 'model', aliases: ['--model'] } as const
@@ -53,7 +56,8 @@ const EXTRA_AGENT_ARG_OPTIONS: Partial<Record<TuiAgent, readonly ExtraAgentArgOp
   ],
   codex: [
     MODEL_OR_M_OPTION,
-    { kind: 'effort', aliases: ['-c', '--config'], valuePrefix: 'model_reasoning_effort=' }
+    { kind: 'effort', aliases: ['-c', '--config'], valuePrefix: 'model_reasoning_effort=' },
+    CODEX_PLUGIN_OPT_IN_EXTRA_ARG_OPTION
   ],
   codebuddy: [MODEL_OPTION, { kind: 'effort', aliases: ['--effort'] }],
   copilot: [
@@ -77,6 +81,7 @@ export function supportsExtraAgentArgs(agent: TuiAgent): boolean {
 
 export function getExtraAgentArgsPlaceholder(agent: TuiAgent): string {
   return (EXTRA_AGENT_ARG_OPTIONS[agent] ?? [])
+    .filter((option) => !option.omitFromPlaceholder)
     .map((option) => {
       const value =
         option.kind === 'model'
@@ -169,13 +174,13 @@ function matchOption(
   tokens: readonly string[],
   options: readonly ExtraAgentArgOption[]
 ): { option: ExtraAgentArgOption; value?: string; consumed: number } | null {
-  for (const option of options) {
+  const matches = options.flatMap((option) => {
     const occurrence = findOptionOccurrence(tokens, option.aliases, false)
-    if (occurrence?.index === 0) {
-      return { option, value: occurrence.value, consumed: occurrence.consumed }
-    }
-  }
-  return null
+    return occurrence?.index === 0 ? [{ option, ...occurrence }] : []
+  })
+  // Options sharing an alias (Codex's -c) are told apart by their value prefix.
+  const byPrefix = matches.find(({ option, value }) => value?.startsWith(option.valuePrefix ?? ''))
+  return byPrefix ?? matches[0] ?? null
 }
 
 function optionName(token: string): string {
@@ -224,14 +229,10 @@ export function parseExtraAgentArgs(args: {
       return extraAgentArgsFailure('notAnOption', { token, agent: label, allowed })
     }
     const match = matchOption(tokens.slice(index, index + 2), options)
-    if (!match) {
-      return extraAgentArgsFailure('optionNotAllowed', {
-        option: optionName(token),
-        agent: label,
-        allowed
-      })
-    }
     const name = optionName(token)
+    if (!match) {
+      return extraAgentArgsFailure('optionNotAllowed', { option: name, agent: label, allowed })
+    }
     const { value } = match
     if (!value) {
       return extraAgentArgsFailure('missingValue', { option: name })

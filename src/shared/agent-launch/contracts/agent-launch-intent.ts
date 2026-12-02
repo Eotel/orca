@@ -3,6 +3,7 @@
 import type { TuiAgent } from '../catalog/tui-agent'
 import type { AgentLaunchSurface } from './agent-launch-surface'
 import type { SetupTrustMismatch } from '../../worktree/create-types'
+import type { CodexOptionalPlugin } from '../startup/codex-plugin-defaults'
 
 /** How a launch's initial text reaches the agent. */
 export type AgentLaunchPromptDelivery =
@@ -57,6 +58,8 @@ export type AgentLaunchIntent = {
   accountEnv?: Readonly<Record<string, string>>
   /** `agent.launch`'s `nativeChatDefault`: the caller's chat default in place of the host's own. */
   nativeChatDefault?: boolean
+  /** Codex plugins Orca starts disabled that this launch turns back on; a chat keeps them on resume. */
+  codexPlugins?: readonly CodexOptionalPlugin[]
   /** `agent.launch`'s `surface`: the user's pick for this launch, ahead of either default. */
   surface?: AgentLaunchSurface
 }

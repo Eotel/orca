@@ -21,6 +21,7 @@ import { MANUAL_TERMINAL_WORKTREE_PARK_EVENT } from '../../../../src/renderer/sr
 const LOST_CONVERSATION_ID = 'e2e-daemon-loss-conversation'
 
 test.use({ launchEnv: getGoldenStubAgentLaunchEnv() })
+test.skip(process.platform === 'win32', 'reads the daemon and agent processes with ps')
 
 type AgentPane = { tabId: string; leafId: string }
 
@@ -91,8 +92,7 @@ async function killTerminalDaemon(electronApp: ElectronApplication): Promise<voi
     pid: number
   }
   const command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
-  // Only the daemon this test's build launched may be killed, never the desktop's own.
-  expect(command).toContain(process.cwd())
+  expect(command, 'only the daemon this build launched may be killed').toContain(process.cwd())
   process.kill(pid, 'SIGKILL')
 }
 
@@ -106,7 +106,6 @@ test('resumes an agent of an unmounted workspace once its terminal daemon dies',
   orcaPage,
   electronApp
 }) => {
-  test.setTimeout(180_000)
   await waitForSessionReady(orcaPage)
   const agentWorktreeId = await waitForActiveWorktree(orcaPage)
   await ensureTerminalVisible(orcaPage)

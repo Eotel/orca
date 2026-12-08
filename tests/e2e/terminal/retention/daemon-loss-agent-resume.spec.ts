@@ -88,8 +88,11 @@ async function killTerminalDaemon(electronApp: ElectronApplication): Promise<voi
   if (!newestPidFile) {
     throw new Error(`no daemon pid file in ${runtimeDir}`)
   }
-  const { pid } = JSON.parse(readFileSync(path.join(runtimeDir, newestPidFile), 'utf8')) as {
-    pid: number
+  const pidFile: unknown = JSON.parse(readFileSync(path.join(runtimeDir, newestPidFile), 'utf8'))
+  const pid =
+    typeof pidFile === 'object' && pidFile !== null && 'pid' in pidFile ? pidFile.pid : null
+  if (typeof pid !== 'number') {
+    throw new Error(`no daemon pid in ${newestPidFile}`)
   }
   const command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' })
   expect(command, 'only the daemon this build launched may be killed').toContain(process.cwd())

@@ -11,6 +11,7 @@ const state = vi.hoisted(
 vi.mock('@/store/index', () => ({ useAppStore: { getState: () => state } }))
 import { takePendingBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
 import { takeSleepingAgentWakeRequest } from './sleeping-agent-wake-requests'
+import { registerHibernatedAgentWakeOwner } from './hibernated-agent-wake-owners'
 import { wakeAgentPanesOfLostSessions } from './wake-agents-of-lost-sessions'
 
 const WORKING_LEAF = '11111111-1111-4111-8111-111111111111'
@@ -57,6 +58,29 @@ it('reopens an agent whose terminal session was lost, even in a workspace that i
     tabIds: ['tab']
   })
   expect(takeSleepingAgentWakeRequest(working)).toBe(true)
+})
+
+it('wakes in place an agent whose mounted pane already holds its resume', () => {
+  const held = agentRecord('tab', WORKING_LEAF, 'workspace')
+  state.sleepingAgentSessionsByPaneKey = { [held.paneKey]: held }
+  state.terminalLayoutsByTabId = { tab: layoutBinding({ [WORKING_LEAF]: 'lost-pty' }) }
+  const wokenPaneKeys: string[] = []
+  const release = registerHibernatedAgentWakeOwner({
+    worktreeId: 'workspace',
+    tabId: 'tab',
+    wake: (detail) => {
+      if (detail.paneKey) {
+        wokenPaneKeys.push(detail.paneKey)
+        detail.wokenClaimKeys?.add(detail.paneKey)
+      }
+    }
+  })
+
+  wakeAgentPanesOfLostSessions(new Set(['lost-pty']))
+  release()
+
+  expect(wokenPaneKeys).toEqual([held.paneKey])
+  expect(takePendingBackgroundTerminalWorktreeMount('workspace')).toBeNull()
 })
 
 it('leaves an agent alone while its terminal session is still alive', () => {

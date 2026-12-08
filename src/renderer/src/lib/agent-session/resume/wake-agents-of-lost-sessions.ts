@@ -1,8 +1,8 @@
 import { useAppStore } from '@/store/index'
-import { requestBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
 import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
 import { getSleepingRecordTabId } from './sleeping-agent-wake-requests'
 import { rememberSessionsLostWithTheirDaemon } from './sessions-lost-with-their-daemon'
+import { wakeSleepingAgentsForWorktreeInBackground } from './wake-sleeping-agents-in-background'
 
 export function wakeAgentPanesOfLostSessions(lostPtyIds: ReadonlySet<string>): void {
   if (lostPtyIds.size === 0) {
@@ -18,11 +18,7 @@ export function wakeAgentPanesOfLostSessions(lostPtyIds: ReadonlySet<string>): v
     }
     const boundPtyId = terminalLayoutsByTabId[tabId]?.ptyIdsByLeafId?.[leafId]
     if (boundPtyId && lostPtyIds.has(boundPtyId)) {
-      requestBackgroundTerminalWorktreeMount({
-        worktreeId: record.worktreeId,
-        tabIds: [tabId],
-        wakePaneKey: record.paneKey
-      })
+      wakeSleepingAgentsForWorktreeInBackground(record.worktreeId, record.paneKey)
     }
   }
 }

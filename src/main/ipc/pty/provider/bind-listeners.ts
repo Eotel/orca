@@ -43,7 +43,10 @@ export function bindProviderListeners(session: PtyIpcSession): void {
       ) {
         return
       }
-      session.mainWindow.webContents.send('pty:writeUnavailable', { id: payload.id })
+      session.mainWindow.webContents.send('pty:writeUnavailable', {
+        id: payload.id,
+        ...(payload.lostConnection !== undefined ? { connectionLost: true } : {})
+      })
     }) ?? null
   )
 

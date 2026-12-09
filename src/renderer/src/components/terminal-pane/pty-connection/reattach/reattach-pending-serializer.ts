@@ -2,13 +2,15 @@ import { isRemoteRuntimePtyId } from '../../../../../../shared/remote-runtime/re
 import type { ColdRestoreAgentResumeStartup } from '../startup/fresh-spawn-types'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import type { PaneSessionBase } from '../pane-session-field-groups'
+import { wasLostWithItsDaemon } from '@/lib/agent-session/resume/sessions-lost-with-their-daemon'
 
 /** Builds the cold-restore fields and admission intent sent on a deferred reattach connect. */
 export function buildDeferredReattachConnectFields(args: {
   session: Pick<
     ConnectPanePtySession,
-    'mergeStartupEnvWithPaneIdentity' | 'shouldDeclareHiddenAtSpawn'
+    'mergeStartupEnvWithPaneIdentity' | 'runtimeEnvironmentId' | 'shouldDeclareHiddenAtSpawn'
   >
+  sessionId: string
   coldRestoreStartup: ColdRestoreAgentResumeStartup | null
   requestedUserResume: boolean
   wslArgs: { wslPassiveRestore?: true }
@@ -17,6 +19,7 @@ export function buildDeferredReattachConnectFields(args: {
 }) {
   const {
     session,
+    sessionId,
     coldRestoreStartup,
     requestedUserResume,
     wslArgs,
@@ -37,7 +40,9 @@ export function buildDeferredReattachConnectFields(args: {
           resumeOrigin: coldRestoreStartup.resumeOrigin,
           resumeSpawnIntent: requestedUserResume
             ? ('user-resume' as const)
-            : ('automatic-restore' as const)
+            : !session.runtimeEnvironmentId && wasLostWithItsDaemon(sessionId)
+              ? ('lost-session-restore' as const)
+              : ('automatic-restore' as const)
         }
       : {}),
     ...(coldRestoreStartup?.launchToken ? { launchToken: coldRestoreStartup.launchToken } : {}),

@@ -1,6 +1,11 @@
 // Clock-injected fork admission runs only at the terminal-daemon creation owner; attach/adoption are never charged.
 
-export type SpawnIntent = 'interactive' | 'user-resume' | 'automatic-restore' | 'automation'
+export type SpawnIntent =
+  | 'interactive'
+  | 'user-resume'
+  | 'automatic-restore'
+  | 'lost-session-restore'
+  | 'automation'
 
 export type SpawnCharge = 'interactive' | 'user' | 'automatic'
 
@@ -60,6 +65,7 @@ export const SPAWN_INTENTS = [
   'interactive',
   'user-resume',
   'automatic-restore',
+  'lost-session-restore',
   'automation'
 ] as const satisfies readonly SpawnIntent[]
 
@@ -70,7 +76,8 @@ export function isSpawnIntent(value: unknown): value is SpawnIntent {
 /** Never accept interactive from clients: it bypasses admission and older daemons surviving updates still trust it. */
 export const RESTORE_SPAWN_INTENTS = [
   'user-resume',
-  'automatic-restore'
+  'automatic-restore',
+  'lost-session-restore'
 ] as const satisfies readonly SpawnIntent[]
 
 export type RestoreSpawnIntent = (typeof RESTORE_SPAWN_INTENTS)[number]

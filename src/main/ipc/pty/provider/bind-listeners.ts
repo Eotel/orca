@@ -37,7 +37,10 @@ export function bindProviderListeners(session: PtyIpcSession): void {
       if (!slot || !windowHearsPty(payload.id)) {
         return
       }
-      slot.webContents.send('pty:writeUnavailable', { id: payload.id })
+      slot.webContents.send('pty:writeUnavailable', {
+        id: payload.id,
+        ...(payload.lostConnection !== undefined ? { connectionLost: true } : {})
+      })
     }) ?? null
   )
 

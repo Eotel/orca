@@ -38,6 +38,7 @@ import type {
 import type { TerminalViewAttributes } from '../../../shared/terminal/protocol/queries/terminal-view-attributes'
 import type { TuiAgent } from '../../../shared/agent-launch/catalog/tui-agent'
 import type { TerminalPanePlacement } from '../../../shared/workspace-layout/terminal-topology/terminal-pane-placement'
+import type { PtyWriteUnavailableNotice } from '../../../shared/terminal/pty/lifecycle/pty-write-unavailable'
 import type { AgentPaneLaunchRequest } from '../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { SessionOptionValue } from '../../../shared/native-chat/input/native-chat-session-options'
 import type { PtyManagementApi } from './pty-management-api'
@@ -137,9 +138,7 @@ export type PtyApi = PtyPaneAttachApi &
       inputKind: TerminalInputKind,
       enter: boolean
     ) => Promise<{ allowed: true; text: string; enter: boolean } | { allowed: false }>
-    onWriteUnavailable?: (
-      callback: (payload: { id: string; inputClosed?: true }) => void
-    ) => () => void
+    onWriteUnavailable?: (callback: (payload: PtyWriteUnavailableNotice) => void) => () => void
     resize: (id: string, cols: number, rows: number, cell?: PtyCellSize) => void
     claimViewport: (id: string, cols: number, rows: number) => void
     /** Who besides this window is viewing or typing into these PTYs; empty for unknown ids. */

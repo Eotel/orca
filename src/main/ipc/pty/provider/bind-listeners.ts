@@ -42,7 +42,8 @@ export function bindProviderListeners(session: PtyIpcSession): void {
       }
       slot.webContents.send('pty:writeUnavailable', {
         id: payload.id,
-        inputClosed: payload.inputClosed
+        inputClosed: payload.inputClosed,
+        ...(payload.lostConnection !== undefined ? { connectionLost: true } : {})
       })
     }) ?? null
   )

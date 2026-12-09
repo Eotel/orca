@@ -33,6 +33,7 @@ import {
   wakeHibernatedPaneIfArmed
 } from '../lifecycle/hibernated-pane-wake'
 import { startDeferredSessionReattach } from './deferred-session-reattach-connect'
+import { rememberSessionsLostWithTheirDaemon } from '@/lib/agent-session/resume/sessions-lost-with-their-daemon'
 import { connectIpcPty } from '../../pty-transport/ipc/ipc-pty-connect'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 
@@ -220,6 +221,47 @@ describe('deferred dead-session reattach admission and live-replacement attach',
         spawnIntent: 'user-resume'
       })
     )
+    session.disposeSpawnDeferral()
+  })
+
+  it('keeps a hidden agent lost with its daemon under its own restore intent across a deferral retry', async () => {
+    let attempt = 0
+    const connect = vi.fn(
+      async (opts: { callbacks: { onSpawnDeferred?: (r: string) => void } }) => {
+        attempt += 1
+        if (attempt === 1) {
+          opts.callbacks.onSpawnDeferred?.('deadline')
+          return undefined
+        }
+        return { id: PRESERVED_SESSION_ID }
+      }
+    )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the serializer IPC read by a local deferred reattach is stubbed.
+    globalThis.window = {
+      api: {
+        pty: {
+          declarePendingPaneSerializer: async () => 1,
+          clearPendingPaneSerializer: async () => {},
+          settlePaneSerializer: async () => {}
+        }
+      }
+    } as unknown as Window & typeof globalThis
+    rememberSessionsLostWithTheirDaemon([PRESERVED_SESSION_ID])
+
+    const { session } = makeSession(connect, false)
+    startDeferredSessionReattach(session, PRESERVED_SESSION_ID)
+    await vi.waitFor(() => expect(session.deferredSpawn).not.toBeNull())
+
+    await session.resumeDeferredSpawn()
+    expect(connect).toHaveBeenCalledTimes(2)
+    for (const call of connect.mock.calls) {
+      expect(call[0]).toEqual(
+        expect.objectContaining({
+          sessionId: PRESERVED_SESSION_ID,
+          resumeSpawnIntent: 'lost-session-restore'
+        })
+      )
+    }
     session.disposeSpawnDeferral()
   })
 

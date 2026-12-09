@@ -78,6 +78,13 @@ export function resolveSpawnCharge(
   return 'automatic'
 }
 
+export function holdsLiveAutomaticSlot(
+  charge: SpawnCharge,
+  facts: Pick<SpawnRequestFacts, 'declaredIntent'>
+): boolean {
+  return charge === 'automatic' && facts.declaredIntent !== 'lost-session-restore'
+}
+
 export function decideSpawnAdmission(args: {
   state: SpawnAdmissionState
   facts: SpawnRequestFacts
@@ -112,7 +119,11 @@ export function decideSpawnAdmission(args: {
   if (mayDefer && mode.kind === 'paused') {
     return { kind: 'defer', reason: 'paused' }
   }
-  if (mayDefer && state.liveAutomatic + state.inFlight.automatic >= limits.maxLiveAutomatic) {
+  if (
+    mayDefer &&
+    holdsLiveAutomaticSlot(charge, facts) &&
+    state.liveAutomatic + state.inFlight.automatic >= limits.maxLiveAutomatic
+  ) {
     return { kind: 'defer', reason: 'live_cap' }
   }
   const bucket = refill(

@@ -17,6 +17,7 @@ import { getTabIdsAwaitingHostHydrationRemount } from '@/components/terminal-pan
 import { emitAutomationsChangedWindowEvent } from '@/components/automations/events/automations-changed-window-event'
 import { emitWorkspaceCleanupRunFinishedWindowEvent } from '@/components/workspace-cleanup/events/workspace-cleanup-run-finished-window-event'
 import { createBackgroundSleepingAgentWakeDispatcher } from '@/lib/agent-session/resume/wake-sleeping-agents-in-background'
+import { wakeAgentPanesOfLostSessions } from '@/lib/agent-session/resume/wake-agents-of-lost-sessions'
 import { remoteRuntimeTerminalColorPush } from '@/runtime/hosted-terminals/streams/remote-runtime-terminal-color-push'
 import { resetAgentHookCompletionNotificationCoordinators } from '../../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications'
 import { useAppStore } from '../../store/index'
@@ -92,6 +93,14 @@ export function installAppLifetimeIpcEvents(): () => void {
   }
   const backgroundWakeDispatcher = createBackgroundSleepingAgentWakeDispatcher()
   unsubs.push(backgroundWakeDispatcher.dispose)
+  const stopLostSessionWakes = window.api.pty.onWriteUnavailable?.(({ id, connectionLost }) => {
+    if (connectionLost) {
+      wakeAgentPanesOfLostSessions(new Set([id]))
+    }
+  })
+  if (stopLostSessionWakes) {
+    unsubs.push(stopLostSessionWakes)
+  }
   unsubs.push(
     window.api.automations.onChanged((payload) => emitAutomationsChangedWindowEvent(payload))
   )

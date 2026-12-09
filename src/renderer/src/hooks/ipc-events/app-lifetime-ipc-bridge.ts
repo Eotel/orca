@@ -29,6 +29,7 @@ import { getTabIdsAwaitingHostHydrationRemount } from '@/components/terminal-pan
 import { emitAutomationsChangedWindowEvent } from '@/components/automations/events/automations-changed-window-event'
 import { emitWorkspaceCleanupRunFinishedWindowEvent } from '@/components/workspace-cleanup/events/workspace-cleanup-run-finished-window-event'
 import { createBackgroundSleepingAgentWakeDispatcher } from '@/lib/agent-session/resume/wake-sleeping-agents-in-background'
+import { registerLostSessionWakeIpcBridge } from '@/lib/agent-session/resume/lost-session-wake-ipc-bridge'
 import { remoteRuntimeTerminalColorPush } from '@/runtime/hosted-terminals/streams/remote-runtime-terminal-color-push'
 import { resetAgentHookCompletionNotificationCoordinators } from '../../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications'
 import { useAppStore } from '../../store/index'
@@ -107,6 +108,7 @@ export function installAppLifetimeIpcEvents(): () => void {
   }
   const backgroundWakeDispatcher = createBackgroundSleepingAgentWakeDispatcher()
   unsubs.push(backgroundWakeDispatcher.dispose)
+  registerLostSessionWakeIpcBridge(unsubs)
   unsubs.push(
     window.api.automations.onChanged((payload) => emitAutomationsChangedWindowEvent(payload))
   )

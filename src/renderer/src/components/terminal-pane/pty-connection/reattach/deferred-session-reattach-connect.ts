@@ -165,6 +165,7 @@ function connectDeferredSessionReattach(
     sessionId: deferredReattachSessionId,
     ...buildDeferredReattachConnectFields({
       session,
+      sessionId: deferredReattachSessionId,
       coldRestoreStartup,
       requestedUserResume,
       wslArgs,

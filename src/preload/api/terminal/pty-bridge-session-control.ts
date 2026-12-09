@@ -56,6 +56,7 @@ import type {
 import type { TerminalPanePlacement } from '../../../shared/workspace-layout/terminal-topology/terminal-pane-placement'
 import type { AgentPaneLaunchRequest } from '../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { SessionOptionValue } from '../../../shared/native-chat/input/native-chat-session-options'
+import type { PtyWriteUnavailableNotice } from '../../../shared/terminal/pty/lifecycle/pty-write-unavailable'
 
 export const ptySessionControlApi = {
   spawn: (opts: {
@@ -143,7 +144,7 @@ export const ptySessionControlApi = {
     enter: boolean
   ): Promise<{ allowed: true; text: string; enter: boolean } | { allowed: false }> =>
     invokePty('pty:evaluateDraftHook', { id, data, inputKind, enter }),
-  onWriteUnavailable: (callback: (payload: { id: string }) => void): (() => void) => {
+  onWriteUnavailable: (callback: (payload: PtyWriteUnavailableNotice) => void): (() => void) => {
     return subscribeToPty('pty:writeUnavailable', callback)
   },
   resize: (id: string, cols: number, rows: number, cell?: PtyCellSize): void => {

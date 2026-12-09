@@ -29,7 +29,7 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 import { getTabIdsAwaitingHostHydrationRemount } from '@/components/terminal-pane/mounting/parked-terminal-host-hydration'
 import { emitAutomationsChangedWindowEvent } from '@/components/automations/events/automations-changed-window-event'
 import { emitWorkspaceCleanupRunFinishedWindowEvent } from '@/components/workspace-cleanup/events/workspace-cleanup-run-finished-window-event'
-import { createBackgroundSleepingAgentWakeDispatcher } from '@/lib/agent-session/resume/wake-sleeping-agents-in-background'
+import { createBackgroundWakeDispatcherWithLostSessionWake } from '@/lib/agent-session/resume/lost-session-wake-ipc-bridge'
 import { remoteRuntimeTerminalColorPush } from '@/runtime/hosted-terminals/streams/remote-runtime-terminal-color-push'
 import { resetAgentHookCompletionNotificationCoordinators } from '../../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications'
 import { useAppStore } from '../../store/index'
@@ -105,8 +105,7 @@ export function installAppLifetimeIpcEvents(): () => void {
     // Changes sent while no listener was attached were lost; start from the whole set.
     window.api.ui.requestSleepingMailSnapshot?.()
   }
-  const backgroundWakeDispatcher = createBackgroundSleepingAgentWakeDispatcher()
-  unsubs.push(backgroundWakeDispatcher.dispose)
+  const backgroundWakeDispatcher = createBackgroundWakeDispatcherWithLostSessionWake(unsubs)
   unsubs.push(
     window.api.automations.onChanged((payload) => emitAutomationsChangedWindowEvent(payload))
   )

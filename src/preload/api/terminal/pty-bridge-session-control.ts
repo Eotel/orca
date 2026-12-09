@@ -45,6 +45,7 @@ import type {
 } from '../../../shared/terminal/pty/lifecycle/pane-attach-reply'
 import type { TerminalPanePlacement } from '../../../shared/workspace-layout/terminal-topology/terminal-pane-placement'
 import type { AgentPaneLaunchRequest } from '../../../shared/agent-launch/contracts/agent-pane-launch-request'
+import type { PtyWriteUnavailableNotice } from '../../../shared/terminal/pty/lifecycle/pty-write-unavailable'
 
 export const ptySessionControlApi = {
   spawn: (opts: {
@@ -129,8 +130,8 @@ export const ptySessionControlApi = {
     enter: boolean
   ): Promise<{ allowed: true; text: string; enter: boolean } | { allowed: false }> =>
     ipcRenderer.invoke('pty:evaluateDraftHook', { id, data, inputKind, enter }),
-  onWriteUnavailable: (callback: (payload: { id: string }) => void): (() => void) => {
-    const handler = (_event: Electron.IpcRendererEvent, payload: { id: string }): void =>
+  onWriteUnavailable: (callback: (payload: PtyWriteUnavailableNotice) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: PtyWriteUnavailableNotice): void =>
       callback(payload)
     ipcRenderer.on('pty:writeUnavailable', handler)
     return () => ipcRenderer.removeListener('pty:writeUnavailable', handler)

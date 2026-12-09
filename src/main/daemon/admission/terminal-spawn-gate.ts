@@ -2,6 +2,7 @@ import {
   applySpawnAdmission,
   createSpawnAdmissionState,
   decideSpawnAdmission,
+  holdsLiveAutomaticSlot,
   pruneUserResumeBuckets,
   releaseLiveAutomatic,
   resolveSpawnCharge,
@@ -283,7 +284,7 @@ export class TerminalSpawnGate {
         return
       }
       settled = true
-      const becameLive = charge === 'automatic' && isAlive && sessionId !== null
+      const becameLive = isAlive && sessionId !== null && holdsLiveAutomaticSlot(charge, facts)
       settleSpawnAdmission(this.state, charge, becameLive)
       if (becameLive) {
         this.liveAutomaticSessions.add(sessionId)

@@ -162,10 +162,8 @@ export class ClaudeAccountSelection {
   }
 
   private savedSummary(account: ClaudeManagedAccount): ClaudeManagedAccountSummary {
-    return savedClaudeManagedAccountSummary(
-      account,
-      this.store.getSettings().managedAccountDisplayNames
-    )
+    const { managedAccountDisplayNames } = this.store.getSettings()
+    return savedClaudeManagedAccountSummary(account, managedAccountDisplayNames)
   }
 
   async remove(accountId: string): Promise<ClaudeRateLimitAccountsState> {

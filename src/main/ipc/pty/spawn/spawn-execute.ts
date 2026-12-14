@@ -28,6 +28,7 @@ import type { PtySpawnOperationState, PtySpawnExecutionFacts } from './spawn-ope
 import { excludeReplacedPaneOwner } from '../pane/replaced-pane-owner'
 import { attachViewWithoutOwner } from '../pane/attach-only-view'
 import { noteLocalWslTerminalSpawn } from './spawn-wsl-distro-notes'
+import { noteLocalPtyLive } from '../provider/live-local-pty-ledger'
 
 export async function executePtySpawn(
   ctx: PtySpawnOperationState,
@@ -274,6 +275,9 @@ export async function executePtySpawn(
       shellOverride: ctx.spawnOptions.shellOverride,
       cwd: ctx.spawnOptions.cwd
     })
+    if (!args.connectionId) {
+      noteLocalPtyLive(ctx.result.id)
+    }
     ctx.deps.runtime?.preparePtyExecutionContext?.(ctx.result.id, spawnedWslDistro)
     ctx.spawnTiming?.mark('provider_spawn')
   } catch (err) {

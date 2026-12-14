@@ -20,6 +20,11 @@ import { releaseWithheldHiddenDropMarker } from '../delivery/pty-hidden-delivery
 import type { PtyIpcSession } from '../session'
 import { publishPtyEndpointLoss } from '../../../runtime/terminal/pty-endpoint-loss-signal'
 import { windowHearsPty } from '../../../runtime/client/events/window-relay-guard'
+import {
+  noteLocalPtyConnectionLost,
+  noteLocalPtyExit,
+  noteLocalPtyLive
+} from './live-local-pty-ledger'
 
 export function bindProviderListeners(session: PtyIpcSession): void {
   localDataUnsub?.()
@@ -34,6 +39,9 @@ export function bindProviderListeners(session: PtyIpcSession): void {
       if (!payload.inputClosed) {
         // Before the window check: a headless host has no window, only remote streams.
         publishPtyEndpointLoss(payload.id)
+        if (payload.lostConnection !== undefined) {
+          noteLocalPtyConnectionLost(payload.id)
+        }
         session.runtime?.notePtyEndpointLoss(payload.id, payload.lostConnection)
       }
       const slot = session.ptyWindowHolders.resolveLiveSlot(payload.id)
@@ -81,6 +89,7 @@ export function bindProviderListeners(session: PtyIpcSession): void {
   // Feed the runtime unless the emitting provider already did via configure().
   setLocalDataUnsub(
     localProvider.onData((payload) => {
+      noteLocalPtyLive(payload.id)
       const rawLength = payload.sequenceChars ?? payload.data.length
       const outputSeq = payload.runtimeFed
         ? session.runtime?.getPtyOutputSequence(payload.id)
@@ -106,6 +115,9 @@ export function bindProviderListeners(session: PtyIpcSession): void {
         session.runtime?.isPtyRegistrationPending(payload.id)
       ) {
         return
+      }
+      if (!payload.hostLost && !payload.replacedByRestart) {
+        noteLocalPtyExit(payload.id)
       }
       // Its distro's hook relay may idle out once no bridge terminal remains.
       const wasWslBridgePty = wslLocalPtyPresence.noteExited(payload.id)

@@ -241,6 +241,8 @@ export const ptySessionControlApi = {
     ipcRenderer.invoke('pty:getAuthoritativeBufferSnapshotCapabilities', { ids }),
   getGoneSessionIds: (ids: string[]): Promise<string[]> =>
     ipcRenderer.invoke('pty:getGoneSessionIds', { ids }),
+  getSessionsLiveAtPreviousExit: (ids: string[]): Promise<string[]> =>
+    ipcRenderer.invoke('pty:getSessionsLiveAtPreviousExit', { ids }),
   hasPty: (id: string): Promise<boolean | null> => ipcRenderer.invoke('pty:hasPty', { id }),
   moveLeafToNewTab: (request: TerminalLeafMoveRequest): Promise<TerminalLeafMoveResult> =>
     ipcRenderer.invoke('pty:moveLeafToNewTab', request),

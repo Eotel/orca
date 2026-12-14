@@ -42,6 +42,7 @@ export class LiveLocalPtyLedger {
   private listing: PendingListing | null = null
   // Unset until a daemon answers a listing: before that, this run knows nothing worth writing.
   private listedDaemon: string | null | undefined = undefined
+  private nextListingReplaces = false
   private closed = false
   private changed = false
   private writing: Promise<void> = Promise.resolve()
@@ -113,9 +114,13 @@ export class LiveLocalPtyLedger {
       return
     }
     this.listing = null
-    const sameDaemon = this.listedDaemon === undefined || this.listedDaemon === daemon
-    this.listedDaemon ??= daemon
-    if (sameDaemon) {
+    if (
+      this.listedDaemon === undefined ||
+      this.nextListingReplaces ||
+      this.listedDaemon === daemon
+    ) {
+      this.listedDaemon = daemon
+      this.nextListingReplaces = false
       this.livePtyIds.clear()
     }
     for (const id of [...listedPtyIds, ...listing.live, ...this.lostWithConnection]) {
@@ -130,6 +135,11 @@ export class LiveLocalPtyLedger {
     if (this.listing === listing) {
       this.listing = null
     }
+  }
+
+  /** Orca swaps an outdated daemon only once it owns no live session, so none of its sessions was lost. */
+  noteIdleDaemonReplaced(): void {
+    this.nextListingReplaces = true
   }
 
   recordDaemonStopped(): void {
@@ -265,6 +275,10 @@ export async function recordLiveLocalPtysAtExit(daemonStops: () => boolean): Pro
   }
   ledger.close()
   await ledger.flush()
+}
+
+export function noteLocalIdleDaemonReplaced(): void {
+  activeLedger?.noteIdleDaemonReplaced()
 }
 
 export function noteLocalPtyLive(ptyId: string): void {

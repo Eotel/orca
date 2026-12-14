@@ -1,6 +1,7 @@
 import { daemonDiedRespawnMessage } from '../../launch/daemon-exit-record'
 import { getLocalPtyProvider } from '../../../ipc/pty/provider/registry'
 import { rebindLocalProviderListeners } from '../../../ipc/pty/provider/listener-lifecycle'
+import { noteLocalIdleDaemonReplaced } from '../../../ipc/pty/provider/live-local-pty-ledger'
 import {
   isStartupDiagnosticsEnabled,
   logStartupDiagnostic
@@ -120,6 +121,9 @@ export async function initDaemonPtyProvider(
       } else {
         // Must reach the launcher below without an await in between; see the consume site.
         attributeNextDaemonReplacement(reason)
+        if (reason === 'stale_bundle') {
+          noteLocalIdleDaemonReplaced()
+        }
       }
       newSpawner.resetHandle()
       await newSpawner.ensureRunning()

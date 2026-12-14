@@ -49,3 +49,20 @@ it('names no session when no run has recorded one', async () => {
 
   expect(firstRun.liveAtPreviousExit(['lost-pty'])).toEqual([])
 })
+
+it('takes a listing as the whole record, so sessions that ended unseen drop out', async () => {
+  const previousRun = await LiveLocalPtyLedger.open(ledgerPath)
+  previousRun.noteLive('ended-while-unattached')
+  await previousRun.flush()
+  const run = await LiveLocalPtyLedger.open(ledgerPath)
+  run.startListing()
+  run.noteLive('spawned-during-listing')
+  run.finishListing([])
+  await run.flush()
+
+  const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
+
+  expect(nextRun.liveAtPreviousExit(['ended-while-unattached', 'spawned-during-listing'])).toEqual([
+    'spawned-during-listing'
+  ])
+})

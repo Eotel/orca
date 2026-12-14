@@ -7,6 +7,7 @@ import { localProvider } from './registry'
 const LEDGER_FILE_NAME = 'terminal-live-sessions.json'
 const LEDGER_VERSION = 1
 const FLUSH_DELAY_MS = 1_000
+const EXIT_LISTING_BUDGET_MS = 1_500
 
 async function readLedgerPtyIds(path: string): Promise<ReadonlySet<string>> {
   try {
@@ -32,6 +33,7 @@ export class LiveLocalPtyLedger {
   private readonly livePtyIds = new Set<string>()
   // A session its daemon took down stays recorded, so the next start can reopen its agent.
   private readonly lostWithConnection = new Set<string>()
+  private notedDuringListing: Set<string> | null = null
   private changed = false
   private writing: Promise<void> = Promise.resolve()
 
@@ -50,6 +52,7 @@ export class LiveLocalPtyLedger {
 
   /** Returns whether the record changed; cheap enough for every output chunk. */
   noteLive(ptyId: string): boolean {
+    this.notedDuringListing?.add(ptyId)
     this.lostWithConnection.delete(ptyId)
     if (this.livePtyIds.has(ptyId)) {
       return false
@@ -71,6 +74,26 @@ export class LiveLocalPtyLedger {
     }
     this.changed = true
     return true
+  }
+
+  startListing(): void {
+    this.notedDuringListing = new Set()
+  }
+
+  /** A listing is the whole truth, empty or not; sessions seen while it ran are newer than it. */
+  finishListing(listedPtyIds: Iterable<string>): void {
+    const noted = this.notedDuringListing ?? new Set<string>()
+    this.notedDuringListing = null
+    this.livePtyIds.clear()
+    this.lostWithConnection.clear()
+    for (const id of [...listedPtyIds, ...noted]) {
+      this.livePtyIds.add(id)
+    }
+    this.changed = true
+  }
+
+  abandonListing(): void {
+    this.notedDuringListing = null
   }
 
   /** Writes only after a change, so a run that never reached its daemon keeps the previous record. */
@@ -105,19 +128,29 @@ function scheduleFlush(ledger: LiveLocalPtyLedger): void {
   flushTimer.unref?.()
 }
 
+async function recordListedLocalPtys(
+  ledger: LiveLocalPtyLedger,
+  deadlineMs?: number
+): Promise<void> {
+  ledger.startListing()
+  try {
+    const listed = await localProvider.listProcesses(
+      deadlineMs === undefined ? undefined : { deadlineMs }
+    )
+    ledger.finishListing(listed.map((process) => process.id))
+  } catch {
+    // An unreachable daemon proves nothing about its sessions; output and exits keep the record.
+    ledger.abandonListing()
+  }
+}
+
 async function recordSurvivingLocalPtys(
   ledger: LiveLocalPtyLedger,
   providerReady: () => Promise<void> | undefined
 ): Promise<void> {
-  try {
-    await providerReady()
-    for (const process of await localProvider.listProcesses()) {
-      ledger.noteLive(process.id)
-    }
-    scheduleFlush(ledger)
-  } catch {
-    // An unreachable daemon proves nothing about its sessions; output and exits keep the record.
-  }
+  await Promise.resolve(providerReady()).catch(() => undefined)
+  await recordListedLocalPtys(ledger)
+  scheduleFlush(ledger)
 }
 
 /** Once per main process: the previous record is read before this run writes its own. */
@@ -141,6 +174,24 @@ export async function localPtySessionsLiveAtPreviousExit(
   ptyIds: readonly string[]
 ): Promise<string[]> {
   return (await ledgerOpening)?.liveAtPreviousExit(ptyIds) ?? []
+}
+
+/** Before the daemon client goes: a quit that stops the daemon ends its sessions on purpose. */
+export async function recordLiveLocalPtysAtExit(options: { daemonStops: boolean }): Promise<void> {
+  const ledger = activeLedger
+  if (!ledger) {
+    return
+  }
+  if (flushTimer) {
+    clearTimeout(flushTimer)
+    flushTimer = null
+  }
+  if (options.daemonStops) {
+    ledger.finishListing([])
+  } else {
+    await recordListedLocalPtys(ledger, Date.now() + EXIT_LISTING_BUDGET_MS)
+  }
+  await ledger.flush()
 }
 
 export function noteLocalPtyLive(ptyId: string): void {

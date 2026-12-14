@@ -4,6 +4,9 @@ import { getSleepingRecordTabId } from './sleeping-agent-wake-requests'
 import { rememberSessionsLostWithTheirDaemon } from './sessions-lost-with-their-daemon'
 import { wakeSleepingAgentsForWorktreeInBackground } from './wake-sleeping-agents-in-background'
 
+// Main reads at most this many ids per inspect request.
+const PTY_ID_QUERY_LIMIT = 512
+
 /** Startup only: a session gone before Orca last exited was not lost with its daemon. */
 export async function wakeAgentPanesLostSincePreviousExit(
   goneAtStartup: readonly string[],
@@ -13,8 +16,14 @@ export async function wakeAgentPanesLostSincePreviousExit(
   if (goneAtStartup.length === 0 || !liveAtPreviousExit) {
     return
   }
-  const lost = await liveAtPreviousExit([...goneAtStartup]).catch((): string[] => [])
-  wakeAgentPanesOfLostSessions(new Set(lost))
+  const lost = new Set<string>()
+  for (let offset = 0; offset < goneAtStartup.length; offset += PTY_ID_QUERY_LIMIT) {
+    const chunk = goneAtStartup.slice(offset, offset + PTY_ID_QUERY_LIMIT)
+    for (const id of await liveAtPreviousExit(chunk).catch((): string[] => [])) {
+      lost.add(id)
+    }
+  }
+  wakeAgentPanesOfLostSessions(lost)
 }
 
 export function wakeAgentPanesOfLostSessions(lostPtyIds: ReadonlySet<string>): void {

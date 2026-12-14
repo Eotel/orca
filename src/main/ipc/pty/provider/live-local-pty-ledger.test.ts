@@ -50,19 +50,41 @@ it('names no session when no run has recorded one', async () => {
   expect(firstRun.liveAtPreviousExit(['lost-pty'])).toEqual([])
 })
 
-it('takes a listing as the whole record, so sessions that ended unseen drop out', async () => {
-  const previousRun = await LiveLocalPtyLedger.open(ledgerPath)
-  previousRun.noteLive('ended-while-unattached')
-  await previousRun.flush()
+it('takes a listing as the whole record, except sessions lost with their daemon', async () => {
   const run = await LiveLocalPtyLedger.open(ledgerPath)
-  run.startListing()
+  run.noteLive('ended-while-unattached')
+  run.noteLive('lost-with-daemon')
+  run.noteConnectionLost('lost-with-daemon')
+  const listing = run.startListing()
   run.noteLive('spawned-during-listing')
-  run.finishListing([])
+  run.noteLive('printed-then-exited')
+  run.noteExit('printed-then-exited')
+  run.finishListing(listing, ['printed-then-exited'])
   await run.flush()
 
   const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
 
-  expect(nextRun.liveAtPreviousExit(['ended-while-unattached', 'spawned-during-listing'])).toEqual([
-    'spawned-during-listing'
-  ])
+  expect(
+    nextRun.liveAtPreviousExit([
+      'ended-while-unattached',
+      'lost-with-daemon',
+      'spawned-during-listing',
+      'printed-then-exited'
+    ])
+  ).toEqual(['lost-with-daemon', 'spawned-during-listing'])
+})
+
+it('ignores a listing that a later one replaced, and changes after the record closed', async () => {
+  const run = await LiveLocalPtyLedger.open(ledgerPath)
+  const startupListing = run.startListing()
+  const exitListing = run.startListing()
+  run.finishListing(exitListing, [])
+  run.close()
+  run.finishListing(startupListing, ['stopped-at-quit'])
+  run.noteLive('printed-after-close')
+  await run.flush()
+
+  const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
+
+  expect(nextRun.liveAtPreviousExit(['stopped-at-quit', 'printed-after-close'])).toEqual([])
 })

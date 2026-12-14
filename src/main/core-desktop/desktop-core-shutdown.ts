@@ -241,15 +241,11 @@ export function beginDesktopCoreShutdown(
   const daemonTeardown = Promise.all([
     removalQuiescence,
     providerRelayDetachesSettled(structuredAgentSessionShutdown)
-  ])
-    .then(() =>
-      recordLiveLocalPtysAtExit({ daemonStops: native.isDevParentShutdown() }).catch(
-        () => undefined
-      )
-    )
-    .then(() =>
-      native.isDevParentShutdown() ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
-    )
+  ]).then(async () => {
+    const daemonStops = native.isDevParentShutdown()
+    await recordLiveLocalPtysAtExit({ daemonStops }).catch(() => undefined)
+    return daemonStops ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
+  })
   return [
     { name: 'worktree-removals', promise: removalShutdown },
     { name: 'state-checkpoint', promise: profileCheckpoint },

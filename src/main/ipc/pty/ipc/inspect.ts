@@ -20,6 +20,10 @@ import {
   monotonicNow
 } from '../../../../shared/concurrency/deadline-settle-notifier'
 import { installPtySessionListingIpcHandler } from './session-listing'
+import {
+  localPtySessionsLiveAtPreviousExit,
+  startLiveLocalPtyLedger
+} from '../provider/live-local-pty-ledger'
 import { ptySizes } from '../delivery/visibility-state'
 import { isValidPaneKey } from '../../../pty/pane/key-state'
 import {
@@ -36,6 +40,7 @@ export function installPtyInspectIpcHandlers(deps: {
 }): void {
   const ipcMain = getPtyIpc()
   const { getLocalPtyProviderStartupPromise } = deps
+  startLiveLocalPtyLedger(() => getLocalPtyProviderStartupPromise())
   const runningWorkChecks = new Map<string, { controller: AbortController; requests: number }>()
   ipcMain.removeAllListeners('pty:cancelRunningWorkCheck')
   ipcMain.on('pty:cancelRunningWorkCheck', (event, checkId: unknown) => {
@@ -107,6 +112,11 @@ export function installPtyInspectIpcHandlers(deps: {
     })
     return ids.filter((_id, index) => gone[index])
   })
+
+  ipcMain.removeHandler('pty:getSessionsLiveAtPreviousExit')
+  ipcMain.handle('pty:getSessionsLiveAtPreviousExit', async (_event, args: { ids?: unknown }) =>
+    localPtySessionsLiveAtPreviousExit(await readInspectablePtyIds(args))
+  )
 
   ipcMain.handle('pty:hasPty', async (_event, args: { id: string }): Promise<boolean | null> => {
     if (typeof args?.id !== 'string' || isRemoteRuntimePtyId(args.id)) {

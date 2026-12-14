@@ -2,7 +2,11 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { durableWriteTempPath, writeFileDurable } from '../../../filesystem/durable-file-write'
-import { listLiveDaemonPtyIds } from '../../../daemon/providers/lifecycle/daemon-provider-state'
+import { readDaemonPidRecordAsync } from '../../../daemon/endpoint/identity/daemon-endpoint-incarnation'
+import {
+  getDaemonEndpointFacts,
+  listLiveDaemonPtyIds
+} from '../../../daemon/providers/lifecycle/daemon-provider-state'
 
 const LEDGER_FILE_NAME = 'terminal-live-sessions.json'
 const LEDGER_VERSION = 1
@@ -36,6 +40,8 @@ export class LiveLocalPtyLedger {
   // A session its daemon took down stays recorded, so the next start can reopen its agent.
   private readonly lostWithConnection = new Set<string>()
   private listing: PendingListing | null = null
+  // Unset until a daemon answers a listing: before that, this run knows nothing worth writing.
+  private listedDaemon: string | null | undefined = undefined
   private closed = false
   private changed = false
   private writing: Promise<void> = Promise.resolve()
@@ -93,13 +99,25 @@ export class LiveLocalPtyLedger {
     return this.listing
   }
 
-  /** A listing is the whole truth, empty or not, apart from what changed while it ran and sessions lost with their daemon. */
-  finishListing(listing: PendingListing, listedPtyIds: Iterable<string>): void {
+  /**
+   * A listing from the daemon of the first listing is the whole truth, empty or not, apart from
+   * what changed while it ran and sessions lost with their daemon. One from a replacement daemon
+   * cannot know the sessions of the one it replaced, so it only adds.
+   */
+  finishListing(
+    listing: PendingListing,
+    listedPtyIds: Iterable<string>,
+    daemon: string | null
+  ): void {
     if (this.closed || this.listing !== listing) {
       return
     }
     this.listing = null
-    this.livePtyIds.clear()
+    const sameDaemon = this.listedDaemon === undefined || this.listedDaemon === daemon
+    this.listedDaemon ??= daemon
+    if (sameDaemon) {
+      this.livePtyIds.clear()
+    }
     for (const id of [...listedPtyIds, ...listing.live, ...this.lostWithConnection]) {
       if (!listing.exited.has(id) || this.lostWithConnection.has(id)) {
         this.livePtyIds.add(id)
@@ -112,6 +130,17 @@ export class LiveLocalPtyLedger {
     if (this.listing === listing) {
       this.listing = null
     }
+  }
+
+  recordDaemonStopped(): void {
+    if (this.closed) {
+      return
+    }
+    this.listing = null
+    this.listedDaemon ??= null
+    this.livePtyIds.clear()
+    this.lostWithConnection.clear()
+    this.changed = true
   }
 
   /** The record at quit is final; nothing a late listing or event says may change it. */
@@ -127,7 +156,7 @@ export class LiveLocalPtyLedger {
   }
 
   private async writeIfChanged(): Promise<void> {
-    if (!this.changed) {
+    if (!this.changed || this.listedDaemon === undefined) {
       return
     }
     this.changed = false
@@ -161,16 +190,28 @@ function withinBudget<T>(work: Promise<T>, budgetMs: number): Promise<T | null> 
   return Promise.race([work, expiry]).finally(() => clearTimeout(timer))
 }
 
+async function readDaemonIdentity(): Promise<string | null> {
+  const record = await readDaemonPidRecordAsync(getDaemonEndpointFacts()?.pidPath ?? null)
+  return record ? `${record.pid}:${record.startedAtMs}:${record.launchNonce}` : null
+}
+
 async function recordListedLocalPtys(ledger: LiveLocalPtyLedger, budgetMs?: number): Promise<void> {
   const listing = ledger.startListing()
+  const daemonBefore = await readDaemonIdentity()
   const listingDone = listLiveDaemonPtyIds().catch(() => null)
   // Null when no daemon answered: an in-process fallback or a dead daemon proves nothing.
   const listed = await (budgetMs === undefined ? listingDone : withinBudget(listingDone, budgetMs))
-  if (listed) {
-    ledger.finishListing(listing, listed)
-  } else {
+  const daemonAfter = await readDaemonIdentity()
+  if (!listed) {
     ledger.abandonListing(listing)
+    return
   }
+  // A daemon respawned for this very listing is a replacement too.
+  ledger.finishListing(
+    listing,
+    listed,
+    daemonBefore === daemonAfter ? daemonAfter : `replaced:${daemonAfter}`
+  )
 }
 
 async function recordSurvivingLocalPtys(
@@ -206,7 +247,7 @@ export async function localPtySessionsLiveAtPreviousExit(
 }
 
 /** Before the daemon client goes: a quit that stops the daemon ends its sessions on purpose. */
-export async function recordLiveLocalPtysAtExit(options: { daemonStops: boolean }): Promise<void> {
+export async function recordLiveLocalPtysAtExit(daemonStops: () => boolean): Promise<void> {
   const ledger = activeLedger
   if (!ledger) {
     return
@@ -215,10 +256,12 @@ export async function recordLiveLocalPtysAtExit(options: { daemonStops: boolean 
     clearTimeout(flushTimer)
     flushTimer = null
   }
-  if (options.daemonStops) {
-    ledger.finishListing(ledger.startListing(), [])
-  } else {
+  if (!daemonStops()) {
     await recordListedLocalPtys(ledger, EXIT_LISTING_BUDGET_MS)
+  }
+  // Asked again: a stop request can arrive while the listing runs.
+  if (daemonStops()) {
+    ledger.recordDaemonStopped()
   }
   ledger.close()
   await ledger.flush()

@@ -16,11 +16,15 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+const DAEMON = 'daemon-1'
+
+function list(ledger: LiveLocalPtyLedger, ids: string[], daemon: string | null = DAEMON): void {
+  ledger.finishListing(ledger.startListing(), ids, daemon)
+}
+
 it('names after a restart only the sessions that were live when the previous run ended', async () => {
   const previousRun = await LiveLocalPtyLedger.open(ledgerPath)
-  for (const id of ['lost-with-daemon', 'exited', 'still-live']) {
-    previousRun.noteLive(id)
-  }
+  list(previousRun, ['lost-with-daemon', 'exited', 'still-live'])
   previousRun.noteExit('exited')
   previousRun.noteConnectionLost('lost-with-daemon')
   previousRun.noteExit('lost-with-daemon')
@@ -35,7 +39,7 @@ it('names after a restart only the sessions that were live when the previous run
 
 it('keeps the previous record while a run has seen no session', async () => {
   const firstRun = await LiveLocalPtyLedger.open(ledgerPath)
-  firstRun.noteLive('lost-with-daemon')
+  list(firstRun, ['lost-with-daemon'])
   await firstRun.flush()
   await (await LiveLocalPtyLedger.open(ledgerPath)).flush()
 
@@ -52,14 +56,13 @@ it('names no session when no run has recorded one', async () => {
 
 it('takes a listing as the whole record, except sessions lost with their daemon', async () => {
   const run = await LiveLocalPtyLedger.open(ledgerPath)
-  run.noteLive('ended-while-unattached')
-  run.noteLive('lost-with-daemon')
+  list(run, ['ended-while-unattached', 'lost-with-daemon'])
   run.noteConnectionLost('lost-with-daemon')
   const listing = run.startListing()
   run.noteLive('spawned-during-listing')
   run.noteLive('printed-then-exited')
   run.noteExit('printed-then-exited')
-  run.finishListing(listing, ['printed-then-exited'])
+  run.finishListing(listing, ['printed-then-exited'], DAEMON)
   await run.flush()
 
   const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
@@ -78,13 +81,52 @@ it('ignores a listing that a later one replaced, and changes after the record cl
   const run = await LiveLocalPtyLedger.open(ledgerPath)
   const startupListing = run.startListing()
   const exitListing = run.startListing()
-  run.finishListing(exitListing, [])
+  run.finishListing(exitListing, [], DAEMON)
   run.close()
-  run.finishListing(startupListing, ['stopped-at-quit'])
+  run.finishListing(startupListing, ['stopped-at-quit'], DAEMON)
   run.noteLive('printed-after-close')
   await run.flush()
 
   const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
 
   expect(nextRun.liveAtPreviousExit(['stopped-at-quit', 'printed-after-close'])).toEqual([])
+})
+
+it('keeps sessions of a replaced daemon when the listing comes from its replacement', async () => {
+  const run = await LiveLocalPtyLedger.open(ledgerPath)
+  list(run, ['on-first-daemon'])
+  list(run, ['on-replacement'], 'daemon-2')
+  await run.flush()
+
+  const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
+
+  expect(nextRun.liveAtPreviousExit(['on-first-daemon', 'on-replacement'])).toEqual([
+    'on-first-daemon',
+    'on-replacement'
+  ])
+})
+
+it('keeps the previous record until a daemon has answered a listing', async () => {
+  const previousRun = await LiveLocalPtyLedger.open(ledgerPath)
+  list(previousRun, ['previous'])
+  await previousRun.flush()
+  const runWithoutDaemon = await LiveLocalPtyLedger.open(ledgerPath)
+  runWithoutDaemon.noteLive('fallback-shell')
+  await runWithoutDaemon.flush()
+
+  const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
+
+  expect(nextRun.liveAtPreviousExit(['previous', 'fallback-shell'])).toEqual(['previous'])
+})
+
+it('names no session after a quit that stopped the daemon', async () => {
+  const run = await LiveLocalPtyLedger.open(ledgerPath)
+  list(run, ['stopped-with-daemon'])
+  run.noteConnectionLost('stopped-with-daemon')
+  run.recordDaemonStopped()
+  await run.flush()
+
+  const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
+
+  expect(nextRun.liveAtPreviousExit(['stopped-with-daemon'])).toEqual([])
 })

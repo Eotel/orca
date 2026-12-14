@@ -242,9 +242,8 @@ export function beginDesktopCoreShutdown(
     removalQuiescence,
     providerRelayDetachesSettled(structuredAgentSessionShutdown)
   ]).then(async () => {
-    const daemonStops = native.isDevParentShutdown()
-    await recordLiveLocalPtysAtExit({ daemonStops }).catch(() => undefined)
-    return daemonStops ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
+    await recordLiveLocalPtysAtExit(() => native.isDevParentShutdown()).catch(() => undefined)
+    return native.isDevParentShutdown() ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
   })
   return [
     { name: 'worktree-removals', promise: removalShutdown },

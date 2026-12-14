@@ -8,6 +8,7 @@ import {
 } from '../../launch/daemon-spawner'
 import { trackDaemonRetired } from '../../observability/daemon-lifecycle-event'
 import { DaemonPtyAdapter } from '../adapter/daemon-pty-adapter'
+import { noteLocalIdleDaemonReplaced } from '../../../ipc/pty/provider/live-local-pty-ledger'
 import { isDaemonRestartInFlight, LocalPtyProviderChangedError } from './daemon-restart-state'
 
 export function createCurrentDaemonAdapter(
@@ -33,6 +34,9 @@ export function createCurrentDaemonAdapter(
       } else {
         // The launcher consumes this attribution before its first await.
         attributeNextDaemonReplacement(reason)
+        if (reason === 'stale_bundle') {
+          noteLocalIdleDaemonReplaced()
+        }
       }
       spawner.resetHandle()
       await spawner.ensureRunning()

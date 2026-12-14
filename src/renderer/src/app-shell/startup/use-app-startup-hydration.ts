@@ -31,7 +31,7 @@ import {
   probeTerminalProviderGoneSessions,
   terminalProviderSessionIsGone
 } from '../../components/terminal/provider-snapshots/terminal-provider-gone-sessions'
-import { wakeAgentPanesOfLostSessions } from '../../lib/agent-session/resume/wake-agents-of-lost-sessions'
+import { wakeAgentPanesLostSincePreviousExit } from '../../lib/agent-session/resume/wake-agents-of-lost-sessions'
 import {
   getRepoExecutionHostId,
   isOwnedSshTargetId,
@@ -265,8 +265,8 @@ export function useAppStartupHydration(onOnboardingLoaded: (state: OnboardingSta
           const restoredPtyIds = collectTerminalProviderSnapshotPtyIds(useAppStore.getState())
           // Unawaited: liveness answers only widen parking later and must never delay reconnect.
           void probeTerminalProviderGoneSessions(restoredPtyIds).then(() =>
-            wakeAgentPanesOfLostSessions(
-              new Set(restoredPtyIds.filter(terminalProviderSessionIsGone))
+            wakeAgentPanesLostSincePreviousExit(
+              restoredPtyIds.filter(terminalProviderSessionIsGone)
             )
           )
           await timeRendererStartupStep('terminal-provider-snapshot-capabilities', () =>

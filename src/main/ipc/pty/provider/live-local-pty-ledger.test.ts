@@ -131,16 +131,17 @@ it('names no session after a quit that stopped the daemon', async () => {
   expect(nextRun.liveAtPreviousExit(['stopped-with-daemon'])).toEqual([])
 })
 
-it('takes the whole record again from a listing after an idle daemon was replaced', async () => {
+it('drops after an idle daemon swap only the sessions recorded before it', async () => {
   const run = await LiveLocalPtyLedger.open(ledgerPath)
   list(run, ['ended-on-idle-daemon'])
   run.noteIdleDaemonReplaced()
+  run.noteLive('started-after-swap')
   list(run, ['on-replacement'], 'daemon-2')
   await run.flush()
 
   const nextRun = await LiveLocalPtyLedger.open(ledgerPath)
 
-  expect(nextRun.liveAtPreviousExit(['ended-on-idle-daemon', 'on-replacement'])).toEqual([
-    'on-replacement'
-  ])
+  expect(
+    nextRun.liveAtPreviousExit(['ended-on-idle-daemon', 'started-after-swap', 'on-replacement'])
+  ).toEqual(['started-after-swap', 'on-replacement'])
 })

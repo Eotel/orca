@@ -42,7 +42,8 @@ export class LiveLocalPtyLedger {
   private listing: PendingListing | null = null
   // Unset until a daemon answers a listing: before that, this run knows nothing worth writing.
   private listedDaemon: string | null | undefined = undefined
-  private nextListingReplaces = false
+  // Recorded when an idle daemon was swapped; the next listing drops those it does not name.
+  private endedUnlessListed: ReadonlySet<string> = new Set()
   private closed = false
   private changed = false
   private writing: Promise<void> = Promise.resolve()
@@ -114,16 +115,18 @@ export class LiveLocalPtyLedger {
       return
     }
     this.listing = null
-    if (
-      this.listedDaemon === undefined ||
-      this.nextListingReplaces ||
-      this.listedDaemon === daemon
-    ) {
+    if (this.listedDaemon === undefined || this.listedDaemon === daemon) {
       this.listedDaemon = daemon
-      this.nextListingReplaces = false
       this.livePtyIds.clear()
     }
-    for (const id of [...listedPtyIds, ...listing.live, ...this.lostWithConnection]) {
+    const listed = new Set(listedPtyIds)
+    for (const id of this.endedUnlessListed) {
+      if (!listed.has(id)) {
+        this.livePtyIds.delete(id)
+      }
+    }
+    this.endedUnlessListed = new Set()
+    for (const id of [...listed, ...listing.live, ...this.lostWithConnection]) {
       if (!listing.exited.has(id) || this.lostWithConnection.has(id)) {
         this.livePtyIds.add(id)
       }
@@ -139,7 +142,9 @@ export class LiveLocalPtyLedger {
 
   /** Orca swaps an outdated daemon only once it owns no live session, so none of its sessions was lost. */
   noteIdleDaemonReplaced(): void {
-    this.nextListingReplaces = true
+    this.endedUnlessListed = new Set(
+      [...this.livePtyIds].filter((id) => !this.lostWithConnection.has(id))
+    )
   }
 
   recordDaemonStopped(): void {

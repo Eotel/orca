@@ -57,6 +57,7 @@ import { createPtyIpcSession, type PtyIpcSessionOptions, type PtyRendererDeliver
 import { wirePtyIpcSession } from './delivery/wire-session'
 import { configureLocalPtyProvider } from './provider/local-configure'
 import { bindProviderListeners } from './provider/bind-listeners'
+import { startLiveLocalPtyLedger } from './provider/live-local-pty-ledger'
 import { installPtySerializeBufferIpc } from './ipc/serialize-buffer'
 import { installPtyResizeVisibilityIpc } from './ipc/resize-visibility'
 import { adoptStablePane } from './pane/adopt-stable'
@@ -161,6 +162,7 @@ export function registerPtyHandlers(
   })
   bindProviderListeners(session)
   setRebindProviderListeners(() => bindProviderListeners(session))
+  startLiveLocalPtyLedger(() => getLocalPtyProviderStartupPromise())
   installPtySerializeBufferIpc(session)
 
   // Reload/crash abandons renderer marks/interest; reset them before fresh view sync.

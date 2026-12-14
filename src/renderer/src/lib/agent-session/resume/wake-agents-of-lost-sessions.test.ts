@@ -12,7 +12,10 @@ vi.mock('@/store/index', () => ({ useAppStore: { getState: () => state } }))
 import { takePendingBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
 import { takeSleepingAgentWakeRequest } from './sleeping-agent-wake-requests'
 import { registerHibernatedAgentWakeOwner } from './hibernated-agent-wake-owners'
-import { wakeAgentPanesOfLostSessions } from './wake-agents-of-lost-sessions'
+import {
+  wakeAgentPanesLostSincePreviousExit,
+  wakeAgentPanesOfLostSessions
+} from './wake-agents-of-lost-sessions'
 
 const WORKING_LEAF = '11111111-1111-4111-8111-111111111111'
 const SLEEPING_LEAF = '22222222-2222-4222-8222-222222222222'
@@ -109,4 +112,25 @@ it('keeps an agent asleep when it was hibernated before the session loss', () =>
   wakeAgentPanesOfLostSessions(new Set(['lost-pty']))
 
   expect(takeSleepingAgentWakeRequest(hibernated)).toBe(false)
+})
+
+it('reopens at startup only the agents whose terminal was live when Orca last exited', async () => {
+  const lostWithDaemon = agentRecord('tab', WORKING_LEAF, 'workspace')
+  const goneLongBefore = agentRecord('other-tab', OTHER_TAB_LEAF, 'other-workspace')
+  state.sleepingAgentSessionsByPaneKey = {
+    [lostWithDaemon.paneKey]: lostWithDaemon,
+    [goneLongBefore.paneKey]: goneLongBefore
+  }
+  state.terminalLayoutsByTabId = {
+    tab: layoutBinding({ [WORKING_LEAF]: 'lost-pty' }),
+    'other-tab': layoutBinding({ [OTHER_TAB_LEAF]: 'stale-pty' })
+  }
+
+  await wakeAgentPanesLostSincePreviousExit(['lost-pty', 'stale-pty'], async (ids) =>
+    ids.filter((id) => id === 'lost-pty')
+  )
+
+  expect(takeSleepingAgentWakeRequest(lostWithDaemon)).toBe(true)
+  expect(takeSleepingAgentWakeRequest(goneLongBefore)).toBe(false)
+  expect(takePendingBackgroundTerminalWorktreeMount('other-workspace')).toBeNull()
 })

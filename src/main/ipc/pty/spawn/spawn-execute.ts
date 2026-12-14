@@ -37,6 +37,7 @@ import { isWslTerminalSpawn } from '../../../pty/host-env/wsl-terminal-spawn'
 import { noteLocalWslTerminalSpawn } from './spawn-wsl-distro-notes'
 import { forwardLaunchEnvToWsl } from './terminal-project-env'
 import { spawnAdmittedStart } from './spawn-admitted-start'
+import { noteLocalPtySpawned } from '../provider/live-local-pty-ledger'
 
 export async function executePtySpawn(
   ctx: PtySpawnOperationState,
@@ -319,6 +320,7 @@ export async function executePtySpawn(
       shellOverride: ctx.spawnOptions.shellOverride,
       cwd: ctx.spawnOptions.cwd
     })
+    noteLocalPtySpawned(ctx.result.id, args.connectionId)
     ctx.deps.runtime?.parts.ptyHost.ptyExecutionContexts.prepare(ctx.result.id, spawnedWslDistro)
     ctx.spawnTiming?.mark('provider_spawn')
   } catch (err) {

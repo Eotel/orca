@@ -6,6 +6,7 @@ import { settleWithinMs } from '../startup/quit/quit-teardown-deadline'
 import { markHostShuttingDown } from '../startup/quit/host-shutdown-state'
 import { killAllPty } from '../ipc/pty/provider/kill-all'
 import * as daemon from '../daemon/providers/lifecycle/daemon-provider-state'
+import { recordLiveLocalPtysAtExit } from '../ipc/pty/provider/live-local-pty-ledger'
 import { beginSshShutdown } from '../ipc/ssh/ssh-shutdown-drain'
 import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { botToolRelay } from '../bots/tool-relay/bot-tool-relay'
@@ -268,9 +269,10 @@ export function beginDesktopCoreShutdown(
   const daemonTeardown = Promise.all([
     removalQuiescence,
     providerRelayDetachesSettled(structuredAgentSessionShutdown)
-  ]).then(() =>
-    native.isDevParentShutdown() ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
-  )
+  ]).then(async () => {
+    await recordLiveLocalPtysAtExit(() => native.isDevParentShutdown()).catch(() => undefined)
+    return native.isDevParentShutdown() ? daemon.shutdownDaemon() : daemon.disconnectDaemon()
+  })
   return [
     { name: 'worktree-removals', promise: removalShutdown },
     { name: 'state-checkpoint', promise: profileCheckpoint },

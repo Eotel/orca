@@ -31,6 +31,30 @@ function codexPane() {
   }
 }
 
+it('keeps an external question through tool completion and Stop until answered or the next turn', () => {
+  const report = codexPane()
+  report({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
+  report({ hook_event_name: 'PreToolUse', tool_name: 'Bash' })
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?\nDetails' })
+  report({ hook_event_name: 'PostToolUse', tool_name: 'Bash' })
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'two', question: 'When?' })
+  const stop = report({ hook_event_name: 'Stop', last_assistant_message: 'Pending' })
+  expect(stop).toMatchObject({ state: 'waiting', toolInput: 'Where?' })
+  expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'one' })).toMatchObject({
+    state: 'waiting',
+    toolInput: 'When?'
+  })
+  expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'two' })).toMatchObject({
+    state: 'done',
+    lastAssistantMessage: 'Pending'
+  })
+  report({ hook_event_name: 'UserPromptSubmit', prompt: 'Check' })
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'three', question: 'Proceed?' })
+  expect(report({ hook_event_name: 'Stop' }).state).toBe('waiting')
+  expect(report({ hook_event_name: 'UserPromptSubmit', prompt: 'Yes' }).state).toBe('working')
+  expect(report({ hook_event_name: 'Stop' }).state).toBe('done')
+})
+
 const QUESTION = {
   tool_name: 'request_user_input_async',
   tool_use_id: 'question-1',

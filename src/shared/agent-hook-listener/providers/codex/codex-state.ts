@@ -79,6 +79,7 @@ export function setCodexMainAgentTurnState(
   const sessionId = next.sessionId ?? previous?.sessionId
   const record: CodexLeadTurnState = {
     state: next.state,
+    ...(next.externalQuestions ? { externalQuestions: next.externalQuestions } : {}),
     ...(continued.outcome ? { outcome: continued.outcome } : {}),
     ...(next.state === 'done' && continued.outcome === 'failure' && next.failure
       ? { failure: next.failure }
@@ -215,6 +216,9 @@ export function codexLeadStateForHookEvent(
   // Preserve execution-host reviewer ownership; event names alone would turn every relayed approval into waiting.
   if (eventName === 'PermissionRequest' && normalizedState === 'working') {
     return 'working'
+  }
+  if (eventName === 'OrcaQuestionResolved' && hostLeadState !== 'blocked') {
+    return hostLeadState
   }
   // The execution host tracks Codex's async questions; its waiting lead outlasts the events around it.
   // An approval can cover the question and the tool name outlive it, so trust it only without that lead.

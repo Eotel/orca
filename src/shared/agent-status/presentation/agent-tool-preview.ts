@@ -1,4 +1,4 @@
-import { CODEX_ASYNC_QUESTION_TOOL } from '../../native-chat/input/questions/codex-async-question-input'
+import { isAsyncQuestionTool } from '../lifecycle/agent-works-behind-question'
 import { orcaCliDisplayToolInput } from '../../cli/orca-cli-display-command'
 
 // Share the `tool: input` line across agent rows, child rows and activity threads.
@@ -25,7 +25,7 @@ export function agentToolPreviewInput(
 /** Codex's question tool id would push the question out of a narrow row. */
 export function agentToolDisplayName(toolName: string | null | undefined): string {
   const name = trimmedString(toolName)
-  return name === CODEX_ASYNC_QUESTION_TOOL ? 'question' : name
+  return isAsyncQuestionTool(name) ? 'question' : name
 }
 
 export function formatAgentToolPreviewLine(

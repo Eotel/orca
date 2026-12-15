@@ -1,3 +1,5 @@
+import { noteLocalPtyLive } from '../../../ipc/pty/provider/live-local-pty-ledger'
+
 type MainDaemonAttachmentDependencies = {
   /** A live local daemon session main may attach now (no spawn admission in flight). */
   isAttachableLocalSession: (ptyId: string) => boolean
@@ -16,6 +18,7 @@ export class MainDaemonAttachments {
   private readonly attaching = new Map<string, Promise<boolean>>()
   private readonly queued: (() => void)[] = []
   private running = 0
+  private readonly onReattachFailure = new Map<string, () => void>()
   // Endpoint losses per session while main owes it a re-attach; a count so a loss mid-attach is noticed.
   private readonly endpointLosses = new Map<string, number>()
   // performance.now() when a re-attach became pending; a retry after a further loss keeps it.
@@ -26,6 +29,7 @@ export class MainDaemonAttachments {
   markSpawnPublished(ptyId: string): void {
     this.attached.add(ptyId)
     this.endpointLosses.delete(ptyId)
+    this.onReattachFailure.delete(ptyId)
     this.reattachStartedAt.delete(ptyId)
   }
 
@@ -34,6 +38,7 @@ export class MainDaemonAttachments {
     this.attached.delete(ptyId)
     this.attaching.delete(ptyId)
     this.endpointLosses.delete(ptyId)
+    this.onReattachFailure.delete(ptyId)
     this.reattachStartedAt.delete(ptyId)
   }
 
@@ -46,10 +51,13 @@ export class MainDaemonAttachments {
   }
 
   /** The daemon dropped this run's attachment, so main re-attaches like at adoption; a mounted pane alone would leave background sessions silent. */
-  noteEndpointLoss(ptyId: string): void {
+  noteEndpointLoss(ptyId: string, onFailure?: () => void): void {
     this.endpointLosses.set(ptyId, (this.endpointLosses.get(ptyId) ?? 0) + 1)
     this.attached.delete(ptyId)
     this.ensure(ptyId)
+    if (onFailure && this.attaching.has(ptyId)) {
+      this.onReattachFailure.set(ptyId, onFailure)
+    }
     // A loss during an adoption attach makes that attach the pending re-attach.
     this.stampReattachStart(ptyId)
   }
@@ -100,11 +108,19 @@ export class MainDaemonAttachments {
         // A loss during the attempt can undo the attach it made.
         this.ensure(ptyId)
       } else if (attached) {
+        if (lossCount !== undefined) {
+          noteLocalPtyLive(ptyId)
+        }
         this.attached.add(ptyId)
         this.endpointLosses.delete(ptyId)
       }
       if (!this.attaching.has(ptyId)) {
         this.reattachStartedAt.delete(ptyId)
+        const onFailure = this.onReattachFailure.get(ptyId)
+        this.onReattachFailure.delete(ptyId)
+        if (this.endpointLosses.has(ptyId)) {
+          onFailure?.()
+        }
       }
     })
   }

@@ -93,7 +93,8 @@ export function buildCodexStatusPayload(
     interrupted: mainAgentTurnInterrupted(lead),
     subagents: codexRosterToSnapshots(state.codexSubagentRosterByPaneKey.get(paneKey)),
     mainAgent: codexMainAgentStatusForPayload(lead),
-    ...(options.stateName !== 'waiting' && externalQuestionFields(lead))
+    ...(options.stateName !== 'waiting' &&
+      externalQuestionFields(state, paneKey, options.stateName === 'working'))
   })
 }
 

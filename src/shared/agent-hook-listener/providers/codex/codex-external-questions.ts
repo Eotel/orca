@@ -2,6 +2,8 @@ import {
   AGENT_STATUS_TOOL_INPUT_MAX_LENGTH,
   normalizeOptionalField
 } from '../../../agent-status/contracts/agent-status-field-normalization'
+import { ORCA_ACTIVE_QUESTION } from '../../../agent-status/lifecycle/agent-works-behind-question'
+import type { HookListenerState } from '../../listener-state'
 import type { CodexLeadTurnState } from '../../main-agent-turn-state'
 import { readString } from '../../tool-input-preview'
 
@@ -10,7 +12,7 @@ export function updateExternalQuestion(
   eventName: unknown,
   payload: Record<string, unknown>
 ): boolean {
-  if (eventName !== 'OrcaQuestion' && eventName !== 'OrcaQuestionResolved') {
+  if (eventName !== ORCA_ACTIVE_QUESTION && eventName !== 'OrcaQuestionResolved') {
     return false
   }
   const id = readString(payload, 'question_id')
@@ -32,17 +34,31 @@ export function updateExternalQuestion(
   return true
 }
 
-export function externalQuestionFields(lead: CodexLeadTurnState | undefined) {
-  const question = lead?.externalQuestions?.values().next().value
-  if (!question || !lead) {
+export function externalQuestionFields(
+  state: HookListenerState,
+  paneKey: string,
+  working: boolean
+) {
+  const lead = state.codexLeadStateByPaneKey.get(paneKey)
+  if (!lead) {
+    return undefined
+  }
+  const waiting = {
+    state: 'waiting',
+    workingMode: undefined,
+    mainAgent: { state: 'waiting', stateStartedAt: lead.stateStartedAt }
+  }
+  if (state.codexAsyncQuestionsByPaneKey.get(paneKey)?.approvals.length) {
+    return waiting
+  }
+  const question = lead.externalQuestions?.values().next().value
+  if (!question) {
     return undefined
   }
   return {
-    state: 'waiting',
-    workingMode: undefined,
-    toolName: undefined,
+    ...waiting,
+    toolName: working ? ORCA_ACTIVE_QUESTION : undefined,
     toolInput: question,
-    interactivePrompt: JSON.stringify({ questions: [{ question }] }),
-    mainAgent: { state: 'waiting', stateStartedAt: lead.stateStartedAt }
+    interactivePrompt: JSON.stringify({ questions: [{ question }] })
   }
 }

@@ -92,7 +92,11 @@ export function codexWaitBesideQuestion(
   hookPayload: Record<string, unknown>,
   reviewerOwnsApproval: boolean
 ): ToolSnapshot | undefined {
-  const open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
+  const open =
+    (eventName === 'PreToolUse' || eventName === 'PermissionRequest') &&
+    state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions?.size
+      ? getOrCreateQuestions(state, paneKey)
+      : state.codexAsyncQuestionsByPaneKey.get(paneKey)
   if (!open) {
     return undefined
   }
@@ -222,6 +226,15 @@ function askedByLiveTurn(
   return lead?.state !== 'done' && (!lead?.turnId || !turnId || lead.turnId === turnId)
 }
 
+function getOrCreateQuestions(state: HookListenerState, paneKey: string): CodexAsyncQuestions {
+  let open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
+  if (!open) {
+    open = { calls: new Map(), running: new Map(), approvals: [] }
+    state.codexAsyncQuestionsByPaneKey.set(paneKey, open)
+  }
+  return open
+}
+
 function openCall(
   state: HookListenerState,
   paneKey: string,
@@ -234,12 +247,7 @@ function openCall(
   if (!callId || !questions) {
     return
   }
-  let open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
-  if (!open) {
-    open = { calls: new Map(), running: new Map(), approvals: [] }
-    state.codexAsyncQuestionsByPaneKey.set(paneKey, open)
-  }
-  open.calls.set(callId, {
+  getOrCreateQuestions(state, paneKey).calls.set(callId, {
     prompt: JSON.stringify(input),
     titles: questions.map((question) => question.question),
     unanswered: new Set(questions.keys())

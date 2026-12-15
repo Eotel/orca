@@ -22,6 +22,7 @@ import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/
 import { buildHeadlessMobileSessionTerminalTabs } from '../../terminal/surface/mobile-session-terminal-projection'
 import {
   PaneStarter,
+  restoredPaneResumeFields,
   type RestoredPane,
   type StartedPty,
   type RestoredPaneStartPlan,
@@ -273,14 +274,7 @@ export abstract class OrcaRuntimeWithRestoredPaneStart extends OrcaRuntimeWithBu
           ...(trigger.launchToken ? { launchToken: trigger.launchToken } : {}),
           ...(trigger.presentation ? { presentation: trigger.presentation } : {}),
           launchAgent: agentStartup.launchAgent ?? tab.launchAgent,
-          // Restore admission must authorize resumes too.
-          ...('resumeProviderSession' in agentStartup
-            ? {
-                resumeProviderSession: agentStartup.resumeProviderSession,
-                resumeOrigin: 'saved' as const,
-                spawnIntent: automatic ? 'automatic-restore' : 'user-resume'
-              }
-            : {}),
+          ...restoredPaneResumeFields(agentStartup, trigger),
           launchRuntime: agentStartup.launchRuntime,
           targetGroupId: trigger.targetGroupId,
           ...(wslUserAct ? { wslUserAct } : {}),

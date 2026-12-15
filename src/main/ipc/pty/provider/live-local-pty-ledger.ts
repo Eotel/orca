@@ -51,7 +51,11 @@ export class LiveLocalPtyLedger {
   private constructor(
     private readonly path: string,
     private readonly previousExitLivePtyIds: ReadonlySet<string>
-  ) {}
+  ) {
+    this.unseenSinceExit = new Set(previousExitLivePtyIds)
+  }
+
+  private readonly unseenSinceExit: Set<string>
 
   static async open(path: string): Promise<LiveLocalPtyLedger> {
     return new LiveLocalPtyLedger(path, await readLedgerPtyIds(path))
@@ -61,11 +65,20 @@ export class LiveLocalPtyLedger {
     return ptyIds.filter((id) => this.previousExitLivePtyIds.has(id))
   }
 
+  lostSessions(live: ReadonlySet<string>): ReadonlySet<string> {
+    for (const id of live) {
+      this.unseenSinceExit.delete(id)
+      this.lostWithConnection.delete(id)
+    }
+    return new Set([...this.unseenSinceExit, ...this.lostWithConnection])
+  }
+
   /** Returns whether the record changed; cheap enough for every output chunk. */
   noteLive(ptyId: string): boolean {
     if (this.closed) {
       return false
     }
+    this.unseenSinceExit.delete(ptyId)
     this.listing?.live.add(ptyId)
     this.lostWithConnection.delete(ptyId)
     if (this.livePtyIds.has(ptyId)) {
@@ -86,6 +99,7 @@ export class LiveLocalPtyLedger {
     if (this.closed || this.lostWithConnection.has(ptyId)) {
       return false
     }
+    this.unseenSinceExit.delete(ptyId)
     this.listing?.live.delete(ptyId)
     this.listing?.exited.add(ptyId)
     if (!this.livePtyIds.delete(ptyId)) {
@@ -120,6 +134,9 @@ export class LiveLocalPtyLedger {
       this.livePtyIds.clear()
     }
     const listed = new Set(listedPtyIds)
+    for (const id of listed) {
+      this.unseenSinceExit.delete(id)
+    }
     for (const id of this.endedUnlessListed) {
       if (!listed.has(id)) {
         this.livePtyIds.delete(id)
@@ -300,4 +317,10 @@ export function noteLocalPtyExit(ptyId: string): void {
   if (activeLedger?.noteExit(ptyId)) {
     scheduleFlush(activeLedger)
   }
+}
+
+export async function lostLocalPtySessions(
+  live: ReadonlySet<string>
+): Promise<ReadonlySet<string> | undefined> {
+  return (await ledgerOpening)?.lostSessions(live)
 }

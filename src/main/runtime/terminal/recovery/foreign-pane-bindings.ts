@@ -30,18 +30,18 @@ export function panesBoundToAnotherWorkspace(session: WorkspaceSessionState): Pa
   )
 }
 
-/** Pane keys of the local partition's panes bound to a local terminal `isLive` does not find. */
+/** Local panes bound to a terminal `isLive` does not find. */
 export function panesBoundToGoneLocalTerminals(
   session: WorkspaceSessionState,
   isLive: (ptyId: string) => boolean
-): string[] {
-  return Object.values(session.tabsByWorktree ?? {}).flatMap((rows) =>
+): PaneBinding[] {
+  return Object.entries(session.tabsByWorktree ?? {}).flatMap(([worktreeId, rows]) =>
     rows.flatMap((row) =>
       Object.entries(session.terminalLayoutsByTabId?.[row.id]?.ptyIdsByLeafId ?? {}).flatMap(
         ([leafId, ptyId]) =>
           // Relay and paired-server terminals live on another host, whose own census answers.
           ptyId && !isRemoteRuntimePtyId(ptyId) && !parseAppSshPtyId(ptyId) && !isLive(ptyId)
-            ? [`${row.id}:${leafId}`]
+            ? [{ worktreeId, tabId: row.id, leafId, ptyId }]
             : []
       )
     )

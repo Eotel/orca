@@ -6,7 +6,11 @@ import {
   isPaneStartHeld,
   paneStartFailure
 } from '../surface/pane-start-statuses'
-import { PaneStarter, type RestoredPaneTrigger } from './restored-pane-start'
+import {
+  PaneStarter,
+  restoredPaneResumeFields,
+  type RestoredPaneTrigger
+} from './restored-pane-start'
 
 const pane = { worktreeId: 'wt', tabId: 'tab', leafId: '11111111-1111-4111-8111-111111111111' }
 const paneKey = `${pane.tabId}:${pane.leafId}`
@@ -144,4 +148,33 @@ describe('PaneStarter.startWith', () => {
     expect(starter.isSpent(pane)).toBe(true)
     await expect(starter.ensureStarted(pane)).resolves.toBeNull()
   })
+})
+
+it('retains loss admission across a failed start only for the original binding', async () => {
+  let bound = 'lost'
+  const intents: (string | undefined)[] = []
+  const starter = new PaneStarter({
+    boundPtyId: () => bound,
+    isLive: () => false,
+    start: async (_, plan, trigger) => {
+      const fields = restoredPaneResumeFields(
+        {
+          command: 'claude --resume saved',
+          resumeProviderSession: { key: 'session_id', id: 'saved' }
+        },
+        { ...trigger, ...plan }
+      )
+      intents.push(fields.spawnIntent)
+      if (intents.length === 1) {
+        throw new Error('deferred')
+      }
+      return { id: bound }
+    }
+  })
+  const trigger = { automatic: true, lostSessionId: 'lost' }
+  await expect(starter.ensureStarted(pane, trigger)).rejects.toThrow('deferred')
+  await starter.ensureStarted(pane, trigger)
+  bound = 'replacement'
+  await starter.ensureStarted(pane, trigger)
+  expect(intents).toEqual(['lost-session-restore', 'lost-session-restore', 'automatic-restore'])
 })

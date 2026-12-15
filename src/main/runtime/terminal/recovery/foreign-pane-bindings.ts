@@ -30,28 +30,26 @@ export function panesBoundToAnotherWorkspace(session: WorkspaceSessionState): Pa
   )
 }
 
-function localBoundPanes(session: WorkspaceSessionState): { paneKey: string; ptyId: string }[] {
-  return Object.values(session.tabsByWorktree ?? {}).flatMap((rows) =>
+function localBoundPanes(session: WorkspaceSessionState): PaneBinding[] {
+  return Object.entries(session.tabsByWorktree ?? {}).flatMap(([worktreeId, rows]) =>
     rows.flatMap((row) =>
       Object.entries(session.terminalLayoutsByTabId?.[row.id]?.ptyIdsByLeafId ?? {}).flatMap(
         ([leafId, ptyId]) =>
           // Relay and paired-server terminals live on another host, whose own census answers.
           ptyId && !isRemoteRuntimePtyId(ptyId) && !parseAppSshPtyId(ptyId)
-            ? [{ paneKey: `${row.id}:${leafId}`, ptyId }]
+            ? [{ worktreeId, tabId: row.id, leafId, ptyId }]
             : []
       )
     )
   )
 }
 
-/** Pane keys of the local partition's panes bound to a local terminal `isLive` does not find. */
+/** Local panes bound to a terminal `isLive` does not find. */
 export function panesBoundToGoneLocalTerminals(
   session: WorkspaceSessionState,
   isLive: (ptyId: string) => boolean
-): string[] {
-  return localBoundPanes(session)
-    .filter(({ ptyId }) => !isLive(ptyId))
-    .map(({ paneKey }) => paneKey)
+): PaneBinding[] {
+  return localBoundPanes(session).filter(({ ptyId }) => !isLive(ptyId))
 }
 
 /** Pane keys of the local partition's panes bound to a local terminal `isLive` confirms live. */
@@ -61,5 +59,5 @@ export function panesBoundToLiveLocalTerminals(
 ): string[] {
   return localBoundPanes(session)
     .filter(({ ptyId }) => isLive(ptyId))
-    .map(({ paneKey }) => paneKey)
+    .map(({ tabId, leafId }) => `${tabId}:${leafId}`)
 }

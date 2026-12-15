@@ -6,10 +6,16 @@ import { agentWorksBehindQuestion } from '../../../agent-status/lifecycle/agent-
 import { createHookListenerState } from '../../listener-state'
 import { normalizeHookPayload } from '../../normalization/normalize-hook-payload'
 
+import { codexRowAfterQuestionSkip } from './codex-question-skip'
+
 const TURN = { session_id: 'session-1', turn_id: 'turn-1' }
 
 function codexPane() {
-  const state = createHookListenerState()
+  const post = codexEvents(createHookListenerState())
+  return (payload: Record<string, unknown>) => post(payload).payload
+}
+
+function codexEvents(state: ReturnType<typeof createHookListenerState>) {
   return (payload: Record<string, unknown>) => {
     const event = normalizeHookPayload(
       state,
@@ -27,15 +33,123 @@ function codexPane() {
     if (!event) {
       throw new Error('Expected a Codex status')
     }
-    return event.payload
+    return event
   }
 }
+
+it('keeps an external question through tool completion and Stop until answered or the next turn', () => {
+  const report = codexPane()
+  report({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
+  report({ hook_event_name: 'PreToolUse', tool_name: 'Bash' })
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?\nDetails' })
+  expect(
+    agentWorksBehindQuestion(report({ hook_event_name: 'PostToolUse', tool_name: 'Bash' }))
+  ).toBe(true)
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'two', question: 'When?' })
+  const stop = report({ hook_event_name: 'Stop', last_assistant_message: 'Pending' })
+  expect(agentWorksBehindQuestion(stop)).toBe(false)
+  expect(stop).toMatchObject({ state: 'waiting', toolInput: 'Where?' })
+  expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'one' })).toMatchObject({
+    state: 'waiting',
+    toolInput: 'When?'
+  })
+  expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'two' })).toMatchObject({
+    state: 'done',
+    lastAssistantMessage: 'Pending'
+  })
+  report({ hook_event_name: 'UserPromptSubmit', prompt: 'Check' })
+  report({ hook_event_name: 'OrcaQuestion', question_id: 'three', question: 'Proceed?' })
+  expect(report({ hook_event_name: 'Stop' }).state).toBe('waiting')
+  expect(report({ hook_event_name: 'UserPromptSubmit', prompt: 'Yes' }).state).toBe('working')
+  expect(report({ hook_event_name: 'Stop' }).state).toBe('done')
+})
 
 const QUESTION = {
   tool_name: 'request_user_input_async',
   tool_use_id: 'question-1',
   tool_input: { questions: [{ title: 'SQLite or Postgres?' }] }
 }
+
+it('skips only the native question while an external question is open', () => {
+  const state = createHookListenerState()
+  const post = codexEvents(state)
+  post({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
+  post({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+  post({ hook_event_name: 'PreToolUse', ...QUESTION })
+  const native = post({ hook_event_name: 'PostToolUse', ...QUESTION })
+  expect(codexRowAfterQuestionSkip(state, native)?.payload).toMatchObject({
+    state: 'waiting',
+    toolInput: 'Where?'
+  })
+  expect(post({ hook_event_name: 'Stop' }).payload.state).toBe('waiting')
+})
+
+it.each(['before', 'after'])(
+  'keeps the approval visible when it arrives %s the external question',
+  (order) => {
+    const report = codexPane()
+    report({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
+    const ask = { hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' }
+    if (order === 'after') {
+      report(ask)
+    }
+    const publish = bash('pnpm publish', 'publish')
+    const lint = bash('pnpm lint', 'lint')
+    report({ hook_event_name: 'PreToolUse', ...publish })
+    const approval = report({ hook_event_name: 'PermissionRequest', ...asked(publish) })
+    const parallel = [
+      { hook_event_name: 'PreToolUse', ...lint },
+      { hook_event_name: 'PostToolUse', ...lint }
+    ]
+    if (order === 'before') {
+      parallel.forEach(report)
+    }
+    for (const event of [
+      ...(order === 'before' ? [ask] : parallel),
+      { hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }
+    ]) {
+      const row = report(event)
+      expect(row).toMatchObject({
+        state: 'waiting',
+        toolInput: 'pnpm publish',
+        interactivePrompt: approval.interactivePrompt
+      })
+      expect(agentWorksBehindQuestion(row)).toBe(false)
+    }
+    expect(report({ hook_event_name: 'PostToolUse', ...publish }).state).toBe('working')
+  }
+)
+
+it.each(['parallel', 'upload'])(
+  'matches the %s call started before the external question',
+  (kind) => {
+    const report = codexPane()
+    report({ hook_event_name: 'UserPromptSubmit', prompt: 'Publish' })
+    const call =
+      kind === 'parallel'
+        ? { ...bash('git push', 'app'), cwd: '/app' }
+        : {
+            tool_name: 'mcp__docs__upload',
+            tool_use_id: 'upload',
+            tool_input: { file: '/tmp/doc.pdf' }
+          }
+    const sibling = { ...bash('git push', 'api'), cwd: '/api' }
+    report({ hook_event_name: 'PreToolUse', ...call })
+    report({ hook_event_name: 'PreToolUse', ...sibling })
+    report({ hook_event_name: 'PermissionRequest', ...asked(call) })
+    report({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+    expect(report({ hook_event_name: 'PostToolUse', ...sibling }).toolName).toBe(call.tool_name)
+    const done = report({
+      hook_event_name: 'PostToolUse',
+      ...call,
+      tool_input: kind === 'parallel' ? call.tool_input : { file: { file_id: 'file-1' } }
+    })
+    expect(done.toolInput).toBe('Where?')
+    expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }).state).toBe(
+      'working'
+    )
+  }
+)
 
 function workingBehindQuestion() {
   const report = codexPane()

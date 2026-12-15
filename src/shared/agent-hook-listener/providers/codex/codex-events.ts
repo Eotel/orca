@@ -23,7 +23,7 @@ import {
   reconcileCodexSubagentTranscript
 } from './codex-subagent-transcript'
 import {
-  codexTurnApprovalsAreAutoReviewed,
+  resolveCodexApprovalOwnedState,
   reconcileCodexSubagentReviewer
 } from './codex-subagent-reviewer'
 import { readFirstString } from '../../interactive-tool'
@@ -47,8 +47,9 @@ import {
   pendingCodexAsyncQuestion,
   trackCodexAsyncQuestions
 } from './codex-async-questions'
+import { externalQuestionFields, updateExternalQuestion } from './codex-external-questions'
 import { readCodexOpenQuestion } from './codex-open-question'
-import { parentReadDeferred, reviewerEvidenceDeferred } from './codex-rollout-prefetch-scope'
+import { parentReadDeferred } from './codex-rollout-prefetch-scope'
 import { retireCodexPaneTranscripts } from './codex-pane-transcript-retirement'
 
 export function buildCodexStatusPayload(
@@ -94,7 +95,9 @@ export function buildCodexStatusPayload(
     lastAssistantMessageIsToolOutput: snapshot.lastAssistantMessageIsToolOutput,
     interrupted: mainAgentTurnInterrupted(lead),
     subagents: codexRosterToSnapshots(state.codexSubagentRosterByPaneKey.get(paneKey)),
-    mainAgent: codexMainAgentStatusForPayload(lead)
+    mainAgent: codexMainAgentStatusForPayload(lead),
+    ...(options.stateName !== 'waiting' &&
+      externalQuestionFields(state, paneKey, options.stateName === 'working'))
   })
 }
 
@@ -157,26 +160,6 @@ function normalizeCodexSubagentLifecycleEvent(
   return buildCodexChildDrivenStatusPayload(state, eventName, paneKey, hookPayload)
 }
 
-/** Codex PermissionRequest precedes reviewer/user decisions; suppress reviewer-owned waiting (STA-7698). request_user_input still blocks a human on PreToolUse (#9861). */
-function resolveCodexApprovalOwnedState(
-  state: HookListenerState,
-  eventName: unknown,
-  paneKey: string,
-  transcriptPath: string | undefined,
-  stateName: 'working' | 'waiting' | 'done'
-): 'working' | 'waiting' | 'done' {
-  // Unread rollout bytes may hold a newer reviewer; show the prompt rather than risk hiding a human's approval.
-  if (stateName !== 'waiting' || eventName !== 'PermissionRequest' || reviewerEvidenceDeferred()) {
-    return stateName
-  }
-  return codexTurnApprovalsAreAutoReviewed(
-    state.codexSubagentTranscriptByPaneKey.get(paneKey),
-    transcriptPath
-  )
-    ? 'working'
-    : stateName
-}
-
 export function normalizeCodexEvent(
   state: HookListenerState,
   eventName: unknown,
@@ -206,7 +189,13 @@ export function normalizeCodexEvent(
   const toolName = readString(hookPayload, 'tool_name') ?? readString(hookPayload, 'name')
   const stateName = codexHookEventState(activityEventName, toolName)
   if (!stateName) {
-    return null
+    return updateExternalQuestion(
+      state.codexLeadStateByPaneKey.get(paneKey),
+      eventName,
+      hookPayload
+    )
+      ? buildCodexChildDrivenStatusPayload(state, eventName, paneKey, hookPayload)
+      : null
   }
 
   const agentId = readString(hookPayload, 'agent_id')
@@ -300,6 +289,12 @@ export function normalizeCodexEvent(
   const startsTurn = activityEventName === 'UserPromptSubmit'
   const record = setCodexMainAgentTurnState(state, paneKey, {
     state: leadState,
+    externalQuestions:
+      startsTurn ||
+      eventName === 'Interrupt' ||
+      (sessionId && sessionId !== previousLead?.sessionId)
+        ? undefined
+        : previousLead?.externalQuestions,
     ...(startsTurn &&
     ((turnId && turnId !== previousLead?.turnId) ||
       (sessionId && sessionId !== previousLead?.sessionId))

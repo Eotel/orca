@@ -17,7 +17,11 @@ export function codexRowAfterQuestionSkip(
   }
   const record = pendingCodexAsyncQuestion(state, row.paneKey)
     ? lead
-    : setCodexMainAgentTurnState(state, row.paneKey, { state: 'working', model: lead.model })
+    : setCodexMainAgentTurnState(state, row.paneKey, {
+        state: 'working',
+        model: lead.model,
+        externalQuestions: lead.externalQuestions
+      })
   const payload = buildCodexStatusPayload(
     state,
     undefined,

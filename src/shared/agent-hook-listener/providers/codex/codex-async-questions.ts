@@ -92,11 +92,15 @@ export function codexWaitBesideQuestion(
   hookPayload: Record<string, unknown>,
   reviewerOwnsApproval: boolean
 ): ToolSnapshot | undefined {
-  const open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
+  const callId = readString(hookPayload, 'tool_use_id')
+  const open =
+    (eventName === 'PermissionRequest' && !reviewerOwnsApproval) ||
+    (eventName === 'PreToolUse' && callId)
+      ? getOrCreateQuestions(state, paneKey)
+      : state.codexAsyncQuestionsByPaneKey.get(paneKey)
   if (!open) {
     return undefined
   }
-  const callId = readString(hookPayload, 'tool_use_id')
   // Every hook passes here while a question is open; with no approval to settle, a call's end is only bookkeeping.
   if (eventName === 'PostToolUse' && open.approvals.length === 0) {
     if (callId) {
@@ -147,7 +151,10 @@ export function codexWaitBesideQuestion(
     }
   }
   const newest = open.approvals.at(-1)
-  if (!newest) {
+  if (
+    !newest ||
+    (!open.calls.size && !state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions)
+  ) {
     return undefined
   }
   const shown = { ...state.lastToolByPaneKey.get(paneKey), ...newest.shown }
@@ -222,6 +229,15 @@ function askedByLiveTurn(
   return lead?.state !== 'done' && (!lead?.turnId || !turnId || lead.turnId === turnId)
 }
 
+function getOrCreateQuestions(state: HookListenerState, paneKey: string): CodexAsyncQuestions {
+  let open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
+  if (!open) {
+    open = { calls: new Map(), running: new Map(), approvals: [] }
+    state.codexAsyncQuestionsByPaneKey.set(paneKey, open)
+  }
+  return open
+}
+
 function openCall(
   state: HookListenerState,
   paneKey: string,
@@ -234,12 +250,7 @@ function openCall(
   if (!callId || !questions) {
     return
   }
-  let open = state.codexAsyncQuestionsByPaneKey.get(paneKey)
-  if (!open) {
-    open = { calls: new Map(), running: new Map(), approvals: [] }
-    state.codexAsyncQuestionsByPaneKey.set(paneKey, open)
-  }
-  open.calls.set(callId, {
+  getOrCreateQuestions(state, paneKey).calls.set(callId, {
     prompt: JSON.stringify(input),
     titles: questions.map((question) => question.question),
     unanswered: new Set(questions.keys())

@@ -1,5 +1,6 @@
 // Restore terminal-less saved panes for pending-row activation and workspace wakes; main-owned layouts also handle triggers outside desktop restore.
 
+import { readTerminalSpawnDeferral } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import { holderOfTabList } from '../../session-tabs/person/person-workspace-target'
 import type { OrcaRuntimeWithAgentSessionResumeOwnership as AgentSessionResume } from './agent-session-resume-ownership'
 import type {
@@ -19,6 +20,7 @@ import type { AgentLaunchRuntime } from '../../../../shared/agent-launch/startup
 import type { RuntimeMobileSessionCreateTerminalResult } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { RuntimeMobileSessionTerminalTab } from '../../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import { buildHeadlessMobileSessionTerminalTabs } from '../../terminal/surface/mobile-session-terminal-projection'
+import { restoredPaneResumeFields } from '../../terminal/recovery/restored-pane-resume-fields'
 import {
   PaneStarter,
   type RestoredPane,
@@ -296,14 +298,7 @@ export abstract class OrcaRuntimeWithRestoredPaneStart extends OrcaRuntimeWithBu
           ...(trigger.launchToken ? { launchToken: trigger.launchToken } : {}),
           ...(trigger.presentation ? { presentation: trigger.presentation } : {}),
           launchAgent: agentStartup.launchAgent ?? tab.launchAgent,
-          // Restore admission must authorize resumes too.
-          ...('resumeProviderSession' in agentStartup
-            ? {
-                resumeProviderSession: agentStartup.resumeProviderSession,
-                resumeOrigin: 'saved' as const,
-                spawnIntent: automatic ? 'automatic-restore' : 'user-resume'
-              }
-            : {}),
+          ...restoredPaneResumeFields(agentStartup, trigger),
           launchRuntime: agentStartup.launchRuntime,
           targetGroupId: trigger.targetGroupId,
           ...(wslUserAct ? { wslUserAct } : {}),
@@ -334,7 +329,7 @@ export abstract class OrcaRuntimeWithRestoredPaneStart extends OrcaRuntimeWithBu
       }
       return created
     } catch (err) {
-      resume.claim?.settleFailure(dispatched, err)
+      resume.claim?.settleFailure(dispatched && !readTerminalSpawnDeferral(err), err)
       if (
         !(automatic && isWorktreeTerminalsSleepingError(err)) &&
         sessionId &&

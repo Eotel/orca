@@ -135,7 +135,11 @@ export function reconcileCodexStatusEvent(
     })
     return previous
   }
-  if (!event.connectionId && event.hookEventName) {
+  if (
+    !event.connectionId &&
+    (event.hookEventName ||
+      state.codexLeadStateByPaneKey.get(event.paneKey)?.externalQuestions?.size)
+  ) {
     return event
   }
   let context = previous

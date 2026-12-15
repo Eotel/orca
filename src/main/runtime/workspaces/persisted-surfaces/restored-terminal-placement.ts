@@ -1,6 +1,7 @@
 // Main restores unshown live terminals and reconnect facts at startup/window load, including headless hosts.
 
-import { lostLocalPtySessions } from '../../../ipc/pty/provider/live-local-pty-ledger'
+import { LostAgentRestores } from '../../terminal/recovery/lost-agent-restores'
+import { beginLocalPtyLossCheck } from '../../../ipc/pty/provider/live-local-pty-ledger'
 import type {
   RestoredPane,
   RestoredPaneTrigger,
@@ -133,6 +134,7 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
       }
       return { placed: [], declined: [] }
     }
+    const finishLossCheck = scope === 'all' ? await beginLocalPtyLossCheck() : undefined
     let censusRead = false
     let localLive: ReadonlySet<string> | undefined
     const placement = await placeUnshownLiveTerminals({
@@ -184,10 +186,15 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
     })
     // Only a census that answered proves a terminal gone; an unread one leaves panes as they are.
     if (censusRead && scope === 'all') {
-      this.markDeadBoundPanesSleeping(localLive ? await lostLocalPtySessions(localLive) : undefined)
+      this.markDeadBoundPanesSleeping(localLive ? finishLossCheck?.(localLive) : undefined)
     }
     return placement
   }
+
+  private readonly lostAgentRestores = new LostAgentRestores(
+    () => this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID),
+    (pane, trigger) => this.ensureRestoredPaneStarted(pane, trigger)
+  )
 
   private markDeadBoundPanesSleeping(lost?: ReadonlySet<string>): void {
     const session = this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
@@ -201,16 +208,8 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
     for (const { ptyId, ...pane } of gone) {
       const paneKey = `${pane.tabId}:${pane.leafId}`
       this.notePaneSleeping(paneKey)
-      const record = session.sleepingAgentSessionsByPaneKey?.[paneKey]
-      if (
-        lost?.has(ptyId) &&
-        record &&
-        record.origin !== 'worktree-sleep' &&
-        !isPtyIdMintedForAnotherWorkspace(ptyId, pane.worktreeId)
-      ) {
-        void this.ensureRestoredPaneStarted(pane, { automatic: true, lostSessionId: ptyId }).catch(
-          (error: unknown) => console.warn('[layout] lost agent resume failed', error)
-        )
+      if (lost?.has(ptyId) && !isPtyIdMintedForAnotherWorkspace(ptyId, pane.worktreeId)) {
+        this.lostAgentRestores.request(pane, ptyId)
       }
     }
   }

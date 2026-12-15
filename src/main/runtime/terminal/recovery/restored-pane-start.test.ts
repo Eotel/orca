@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { NEWER_DAEMON_HOLD_ERROR } from '../../../../shared/terminal/daemon/newer-daemon-hold'
+import { LostAgentRestores } from './lost-agent-restores'
+import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import { bindingOf } from '../surface/pane-live-facts'
 import {
   PaneStartStatuses,
@@ -166,15 +168,67 @@ it('retains loss admission across a failed start only for the original binding',
       )
       intents.push(fields.spawnIntent)
       if (intents.length === 1) {
-        throw new Error('deferred')
+        throw new Error('terminal_spawn_deferred:deadline')
       }
       return { id: bound }
     }
   })
-  const trigger = { automatic: true, lostSessionId: 'lost' }
-  await expect(starter.ensureStarted(pane, trigger)).rejects.toThrow('deferred')
-  await starter.ensureStarted(pane, trigger)
+  const session: WorkspaceSessionState = {
+    activeRepoId: null,
+    activeWorktreeId: null,
+    activeTabId: null,
+    tabsByWorktree: {
+      wt: [
+        {
+          id: 'tab',
+          ptyId: bound,
+          worktreeId: 'wt',
+          title: 'Terminal',
+          customTitle: null,
+          color: null,
+          sortOrder: 0,
+          createdAt: 1
+        }
+      ]
+    },
+    terminalLayoutsByTabId: {
+      tab: {
+        activeLeafId: pane.leafId,
+        expandedLeafId: null,
+        root: { type: 'leaf', leafId: pane.leafId },
+        ptyIdsByLeafId: { [pane.leafId]: bound }
+      }
+    },
+    sleepingAgentSessionsByPaneKey: {
+      'tab:1': {
+        worktreeId: 'wt',
+        origin: 'quit',
+        paneKey: 'tab:1',
+        tabId: 'tab',
+        prompt: 'resume',
+        state: 'done',
+        capturedAt: 1,
+        updatedAt: 1,
+        agent: 'claude',
+        providerSession: { key: 'session_id', id: 'saved' }
+      }
+    }
+  }
+  const restores = new LostAgentRestores(
+    () => session,
+    (target, trigger) => starter.ensureStarted(target, trigger)
+  )
+  vi.useFakeTimers()
+  try {
+    restores.request(pane, bound)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(intents).toEqual(['lost-session-restore'])
+    await vi.runOnlyPendingTimersAsync()
+    expect(intents).toEqual(['lost-session-restore', 'lost-session-restore'])
+  } finally {
+    vi.useRealTimers()
+  }
   bound = 'replacement'
-  await starter.ensureStarted(pane, trigger)
-  expect(intents).toEqual(['lost-session-restore', 'lost-session-restore', 'automatic-restore'])
+  await starter.ensureStarted(pane, { automatic: true, lostSessionId: 'lost' })
+  expect(intents.at(-1)).toBe('automatic-restore')
 })

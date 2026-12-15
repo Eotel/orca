@@ -1,3 +1,5 @@
+import { noteLocalPtyLive } from '../../../ipc/pty/provider/live-local-pty-ledger'
+
 type MainDaemonAttachmentDependencies = {
   /** A live local daemon session main may attach now (no spawn admission in flight). */
   isAttachableLocalSession: (ptyId: string) => boolean
@@ -100,6 +102,9 @@ export class MainDaemonAttachments {
         // A loss during the attempt can undo the attach it made.
         this.ensure(ptyId)
       } else if (attached) {
+        if (lossCount !== undefined) {
+          noteLocalPtyLive(ptyId)
+        }
         this.attached.add(ptyId)
         this.endpointLosses.delete(ptyId)
       }

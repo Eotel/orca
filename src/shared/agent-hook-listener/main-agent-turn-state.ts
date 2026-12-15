@@ -44,6 +44,7 @@ export function mainAgentIdleSince(
 /** Root-only Codex state; child waits live on roster entries and affect only the combined fold. */
 export type CodexLeadTurnState = {
   state: 'working' | 'waiting' | 'done'
+  externalQuestions?: Map<string, string>
   /** Inferred/persisted verdict; Codex Stop carries none. */
   outcome?: AgentTurnOutcome
   /** On a `failure` outcome: rollout `task_complete.error.codex_error_info`, message and reset. */

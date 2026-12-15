@@ -38,7 +38,7 @@ type PendingListing = { readonly live: Set<string>; readonly exited: Set<string>
 export class LiveLocalPtyLedger {
   private readonly livePtyIds = new Set<string>()
   // A session its daemon took down stays recorded, so the next start can reopen its agent.
-  private readonly lostWithConnection = new Set<string>()
+  private readonly lostWithConnection = new Map<string, symbol>()
   private listing: PendingListing | null = null
   // Unset until a daemon answers a listing: before that, this run knows nothing worth writing.
   private listedDaemon: string | null | undefined = undefined
@@ -51,7 +51,11 @@ export class LiveLocalPtyLedger {
   private constructor(
     private readonly path: string,
     private readonly previousExitLivePtyIds: ReadonlySet<string>
-  ) {}
+  ) {
+    this.unseenSinceExit = new Set(previousExitLivePtyIds)
+  }
+
+  private readonly unseenSinceExit: Set<string>
 
   static async open(path: string): Promise<LiveLocalPtyLedger> {
     return new LiveLocalPtyLedger(path, await readLedgerPtyIds(path))
@@ -61,11 +65,33 @@ export class LiveLocalPtyLedger {
     return ptyIds.filter((id) => this.previousExitLivePtyIds.has(id))
   }
 
+  beginLossCheck() {
+    const pending = new Map(this.lostWithConnection)
+    return (live: ReadonlySet<string>): ReadonlySet<string> => {
+      for (const id of live) {
+        this.unseenSinceExit.delete(id)
+      }
+      const lost = new Set(this.unseenSinceExit)
+      for (const [id, loss] of pending) {
+        if (this.lostWithConnection.get(id) !== loss) {
+          continue
+        }
+        if (live.has(id)) {
+          this.lostWithConnection.delete(id)
+        } else {
+          lost.add(id)
+        }
+      }
+      return lost
+    }
+  }
+
   /** Returns whether the record changed; cheap enough for every output chunk. */
   noteLive(ptyId: string): boolean {
     if (this.closed) {
       return false
     }
+    this.unseenSinceExit.delete(ptyId)
     this.listing?.live.add(ptyId)
     this.lostWithConnection.delete(ptyId)
     if (this.livePtyIds.has(ptyId)) {
@@ -78,7 +104,7 @@ export class LiveLocalPtyLedger {
 
   noteConnectionLost(ptyId: string): void {
     if (this.livePtyIds.has(ptyId)) {
-      this.lostWithConnection.add(ptyId)
+      this.lostWithConnection.set(ptyId, Symbol())
     }
   }
 
@@ -86,6 +112,7 @@ export class LiveLocalPtyLedger {
     if (this.closed || this.lostWithConnection.has(ptyId)) {
       return false
     }
+    this.unseenSinceExit.delete(ptyId)
     this.listing?.live.delete(ptyId)
     this.listing?.exited.add(ptyId)
     if (!this.livePtyIds.delete(ptyId)) {
@@ -120,13 +147,16 @@ export class LiveLocalPtyLedger {
       this.livePtyIds.clear()
     }
     const listed = new Set(listedPtyIds)
+    for (const id of listed) {
+      this.unseenSinceExit.delete(id)
+    }
     for (const id of this.endedUnlessListed) {
       if (!listed.has(id)) {
         this.livePtyIds.delete(id)
       }
     }
     this.endedUnlessListed = new Set()
-    for (const id of [...listed, ...listing.live, ...this.lostWithConnection]) {
+    for (const id of [...listed, ...listing.live, ...this.lostWithConnection.keys()]) {
       if (!listing.exited.has(id) || this.lostWithConnection.has(id)) {
         this.livePtyIds.add(id)
       }
@@ -307,4 +337,8 @@ export function noteLocalPtyExit(ptyId: string): void {
   if (activeLedger?.noteExit(ptyId)) {
     scheduleFlush(activeLedger)
   }
+}
+
+export async function beginLocalPtyLossCheck() {
+  return (await ledgerOpening)?.beginLossCheck()
 }

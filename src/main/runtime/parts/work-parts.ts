@@ -121,6 +121,7 @@ export function createWorkParts(
     output,
     input,
     tabs,
+    queries,
     chats,
     mobileTerminals,
     workers,

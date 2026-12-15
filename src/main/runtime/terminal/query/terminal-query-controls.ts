@@ -71,7 +71,8 @@ export function createTerminalQueryControls(
     setPaneSleeping: (paneKey, sleeping) =>
       sleeping
         ? records.paneStarts.noteSleeping(paneKey)
-        : records.paneStarts.clearSleeping(paneKey)
+        : records.paneStarts.clearSleeping(paneKey),
+    startPane: (pane, trigger) => restoredPanes().ensureRestoredPaneStarted(pane, trigger)
   })
 
   const localTerminalCensus = new LocalTerminalCensus(tabs.sessionTabsInventoryPublication, {

@@ -1,3 +1,4 @@
+import { PANE_NOT_LIVE_ERROR } from '../../../../shared/terminal/pty/lifecycle/pane-attach-only-view'
 import type { SleepingAgentLaunchConfig } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import type { PtySpawnResult } from '../../../providers/pty/spawn-result'
 import { isWorktreeTerminalsSleepingError } from '../../../../shared/workspace/lifecycle/workspace-sleep'
@@ -55,7 +56,8 @@ export async function joinPaneSpawn(
   } catch (error) {
     if (
       isWorktreeTerminalsSleepingError(error) ||
-      (error instanceof Error && error.message === 'terminal_pane_unbound')
+      (error instanceof Error &&
+        (error.message === 'terminal_pane_unbound' || error.message === PANE_NOT_LIVE_ERROR))
     ) {
       return null
     }

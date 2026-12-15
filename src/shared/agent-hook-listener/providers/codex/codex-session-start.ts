@@ -101,7 +101,9 @@ export function reconcileCodexStatusEvent(
   remoteRosterAuthority?: CodexRemoteRosterAuthority
 ): AgentHookEventPayload | null {
   if (
-    (!event.connectionId && event.hookEventName) ||
+    (!event.connectionId &&
+      (event.hookEventName ||
+        state.codexLeadStateByPaneKey.get(event.paneKey)?.externalQuestions?.size)) ||
     event.payload.agentType !== 'codex' ||
     (!event.hookEventName && !event.payload.mainAgent)
   ) {

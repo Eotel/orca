@@ -117,7 +117,10 @@ export function transcriptPollUpdate<T extends AgentHookEventPayload>(
   )
   const leadChanged =
     polled.payload.mainAgent?.state !== original.payload.mainAgent?.state ||
-    polled.payload.mainAgent?.outcome !== original.payload.mainAgent?.outcome
+    polled.payload.mainAgent?.outcome !== original.payload.mainAgent?.outcome ||
+    (original.payload.state === 'waiting' &&
+      (original.payload.toolName !== polled.payload.toolName ||
+        original.payload.interactivePrompt !== polled.payload.interactivePrompt))
   if (!subagentsChanged && !leadChanged) {
     return undefined
   }

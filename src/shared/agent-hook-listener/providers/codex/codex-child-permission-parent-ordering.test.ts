@@ -5,6 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createHookListenerState, type HookListenerState } from '../../listener-state'
 import { normalizeHookPayload } from '../../normalization/normalize-hook-payload'
 import { upsertBoundedAgentHookStatus } from '../../state/agent-hook-status-cache'
+import { agentWorksBehindQuestion } from '../../../agent-status/lifecycle/agent-works-behind-question'
+import { transcriptPollUpdate } from '../../transcript-poll-policy'
+import { reconcileCodexStatusEvent } from './codex-session-start'
 import { pollCodexTranscriptStatus, readCodexTranscriptPoll } from './codex-transcript-poll'
 
 const CHILD_ID = '019a8f4b-2c1d-7e00-9a00-000000000001'
@@ -91,6 +94,60 @@ function setupPane(startMs: number): {
   post({ hook_event_name: 'UserPromptSubmit', prompt: 'Investigate failure' })
   return { state, parentPath, childPath, post, poll }
 }
+
+it.each(['task_complete', 'turn_aborted'])(
+  'ends active work behind an external question on polled %s',
+  async (type) => {
+    const { parentPath, post, poll } = setupPane(1_700_000_000_000)
+    const asked = post({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+    const prior =
+      type === 'turn_aborted'
+        ? post({
+            hook_event_name: 'PermissionRequest',
+            tool_name: 'Bash',
+            tool_input: { command: 'pnpm publish' }
+          })
+        : asked
+    appendFileSync(
+      parentPath,
+      jsonl([{ type: 'event_msg', payload: { type, turn_id: 'turn-lead', reason: 'interrupted' } }])
+    )
+    const ended = await poll()
+    if (!prior || !ended) {
+      throw new Error('Expected a polled turn end')
+    }
+    const update = transcriptPollUpdate('codex', prior, ended)
+    expect(update?.payload.state).toBe(type === 'task_complete' ? 'waiting' : 'done')
+    expect(update && agentWorksBehindQuestion(update.payload)).toBe(false)
+  }
+)
+
+it('keeps a pending question across local child discovery and both agents stopping', async () => {
+  const { state, parentPath, childPath, post, poll } = setupPane(1_700_000_000_000)
+  const asked = post({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+  appendFileSync(parentPath, jsonl([parentActivity('started')]))
+  const update = await poll()
+  if (!update?.payload.subagents?.length || !asked) {
+    throw new Error('Expected a child discovered after the question')
+  }
+  reconcileCodexStatusEvent(state, update, asked)
+  const stopped = post({ hook_event_name: 'Stop' })
+  expect(stopped?.payload).toMatchObject({ state: 'waiting', toolInput: 'Where?' })
+  appendFileSync(
+    childPath,
+    jsonl([{ type: 'event_msg', payload: { type: 'task_complete', turn_id: 'turn-child' } }])
+  )
+  const finished = await poll()
+  if (!finished || finished.payload.subagents?.length) {
+    throw new Error('Expected the child to finish')
+  }
+  expect(reconcileCodexStatusEvent(state, finished, stopped ?? undefined)?.payload.state).toBe(
+    'waiting'
+  )
+  expect(post({ hook_event_name: 'OrcaQuestionResolved', question_id: 'one' })?.payload.state).toBe(
+    'done'
+  )
+})
 
 it('keeps child PermissionRequest waiting when poll applies older, tied, or untimestamped parent activity', async () => {
   const { parentPath, post, poll } = setupPane(1_700_000_000_000)

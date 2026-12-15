@@ -151,7 +151,11 @@ export function reconcileCodexStatusEvent(
     clearCodexSessionState(state, event.paneKey)
     return withCutCodexTurn(state, event, previous.payload)
   }
-  if (!event.connectionId && event.hookEventName) {
+  if (
+    !event.connectionId &&
+    (event.hookEventName ||
+      state.codexLeadStateByPaneKey.get(event.paneKey)?.externalQuestions?.size)
+  ) {
     return event
   }
   let context = previous

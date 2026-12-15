@@ -1,5 +1,9 @@
 // Share one main-owned restored-pane start across CLI, mobile and orchestration triggers; resume only from this workspace's stored terminal/agent.
 
+import type {
+  MobileTerminalCommand,
+  MobileTerminalResumeCommand
+} from '../launch/mobile-terminal-startup'
 import { isPtyIdMintedForAnotherWorkspace } from './foreign-pane-bindings'
 import type { RuntimeMobileSessionCreateTerminalResult as CreatedTerminal } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
@@ -17,6 +21,7 @@ export type RestoredPaneStartPlan = {
 /** Who asked, which the start keeps: an automatic probe is refused for a slept worktree. */
 export type RestoredPaneTrigger = {
   automatic?: boolean
+  lostSessionId?: string
   /** A user's own tab open or Start; without it a stopped WSL distro holds the start. */
   wslUserAct?: true
   targetsHost?: boolean
@@ -31,6 +36,25 @@ export type RestoredPaneTrigger = {
   replacesPtyId?: string
   /** A user open's client-held conversation, resumed only when the host holds no record. */
   resumeHint?: PaneResumeHint
+}
+
+export function restoredPaneResumeFields(
+  startup: MobileTerminalCommand | MobileTerminalResumeCommand,
+  trigger: RestoredPaneTrigger & { sessionId?: string }
+) {
+  if (!('resumeProviderSession' in startup)) {
+    return {}
+  }
+  return {
+    resumeProviderSession: startup.resumeProviderSession,
+    resumeOrigin: 'saved' as const,
+    spawnIntent:
+      trigger.lostSessionId && trigger.lostSessionId === trigger.sessionId
+        ? ('lost-session-restore' as const)
+        : trigger.automatic
+          ? ('automatic-restore' as const)
+          : ('user-resume' as const)
+  }
 }
 
 export type RestoredPaneStartPorts = {

@@ -1,5 +1,12 @@
 // Main restores unshown live terminals and reconnect facts at startup/window load, including headless hosts.
 
+import { LostAgentRestores } from '../../terminal/recovery/lost-agent-restores'
+import { beginLocalPtyLossCheck } from '../../../ipc/pty/provider/live-local-pty-ledger'
+import type {
+  RestoredPane,
+  RestoredPaneTrigger,
+  StartedPty
+} from '../../terminal/recovery/restored-pane-start'
 import { teammateOfPty } from '../../terminal/records/runtime-terminal-state-records'
 import { parsePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
 import { worktreeIdentityKey, worktreeIdsEqual } from '../../../../shared/worktree/id'
@@ -20,6 +27,7 @@ import {
 } from '../../terminal/recovery/shutdown-reconnect-facts'
 import { LegacyWorkerRuntimeRecovery } from '../../orchestration/terminal-authority/legacy-worker-runtime-recovery'
 import {
+  isPtyIdMintedForAnotherWorkspace,
   panesBoundToAnotherWorkspace,
   panesBoundToGoneLocalTerminals,
   panesBoundToLiveLocalTerminals
@@ -34,6 +42,10 @@ import { followExportedPaneKeys } from '../../terminal/identity/exported-pane-ke
 export const FIRST_SURFACE_PLACEMENT_WAIT_MS = 500
 
 export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWorkerRuntimeRecovery {
+  abstract ensureRestoredPaneStarted(
+    pane: RestoredPane,
+    trigger?: RestoredPaneTrigger
+  ): Promise<StartedPty | null>
   abstract applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>
   protected abstract notePaneSleeping(paneKey: string): void
   protected abstract clearPaneSleepingStatus(paneKey: string): void
@@ -136,7 +148,9 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
       }
       return { placed: [], declined: [] }
     }
+    const finishLossCheck = scope === 'all' ? await beginLocalPtyLossCheck() : undefined
     let censusRead = false
+    let localLive: ReadonlySet<string> | undefined
     const placement = await placeUnshownLiveTerminals({
       refreshInventory: async () => {
         // Project-group folder workspaces are not in the worktree map; they resolve on their own.
@@ -154,6 +168,9 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
         )
         const workspaceIds = new Set(workspaces.map((workspace) => workspace.id))
         censusRead = inventory !== null
+        if (inventory?.queriedHostIds.has(LOCAL_EXECUTION_HOST_ID)) {
+          localLive = inventory.allLivePtyIds
+        }
         return inventory && { ...inventory, workspaceIds }
       },
       // A teammate's terminal comes back in their own list, never as a tab of the host's window.
@@ -183,24 +200,37 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
     })
     // Only a census that answered proves a terminal gone; an unread one leaves panes as they are.
     if (censusRead && scope === 'all') {
-      this.reconcileLocalBoundPaneSleepStatuses()
+      this.reconcileLocalBoundPaneSleepStatuses(
+        localLive ? finishLossCheck?.(localLive) : undefined
+      )
     }
     return placement
   }
 
-  private markDeadBoundPanesSleeping(): void {
+  private readonly lostAgentRestores = new LostAgentRestores(
+    () => this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID),
+    (pane, trigger) => this.ensureRestoredPaneStarted(pane, trigger)
+  )
+
+  private markDeadBoundPanesSleeping(lost?: ReadonlySet<string>): void {
     const session = this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
-    for (const paneKey of session
-      ? panesBoundToGoneLocalTerminals(
-          session,
-          (ptyId) => this.ptysById.get(ptyId)?.connected === true
-        )
-      : []) {
+    if (!session) {
+      return
+    }
+    const gone = panesBoundToGoneLocalTerminals(
+      session,
+      (id) => this.ptysById.get(id)?.connected === true
+    )
+    for (const { ptyId, ...pane } of gone) {
+      const paneKey = `${pane.tabId}:${pane.leafId}`
       this.notePaneSleeping(paneKey)
+      if (lost?.has(ptyId) && !isPtyIdMintedForAnotherWorkspace(ptyId, pane.worktreeId)) {
+        this.lostAgentRestores.request(pane, ptyId)
+      }
     }
   }
 
-  private reconcileLocalBoundPaneSleepStatuses(): void {
+  private reconcileLocalBoundPaneSleepStatuses(lost?: ReadonlySet<string>): void {
     const session = this.store?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
     if (!session) {
       return
@@ -209,9 +239,7 @@ export abstract class OrcaRuntimeWithRestoredTerminalPlacement extends LegacyWor
     for (const paneKey of panesBoundToLiveLocalTerminals(session, isLive)) {
       this.clearPaneSleepingStatus(paneKey)
     }
-    for (const paneKey of panesBoundToGoneLocalTerminals(session, isLive)) {
-      this.notePaneSleeping(paneKey)
-    }
+    this.markDeadBoundPanesSleeping(lost)
   }
 
   /** A pane bound to a terminal another workspace owns starts fresh; that terminal is placed home. */

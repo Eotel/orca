@@ -6,6 +6,7 @@ import type {
 import type { AutomaticSwitchTerminalPane } from '../../../providers/accounts/automatic-switch-adapter'
 import * as LazyTerminalIo from '../../construction/lazy-runtime-terminal-io'
 import { getPublicSshState } from '../../hosts/platform-probe/public-ssh-state'
+import { placeUnshownAfterLoss } from '../../terminal/adoption/unshown-live-terminal-placement'
 import type { PaneRestartWorker } from '../../terminal/lifecycle/pane-restart-worker'
 import { terminalLastOutput } from '../../terminal/output/tail/terminal-tail-read'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
@@ -130,11 +131,15 @@ export class WorkerRecoveryPart implements WorkerRecovery {
 
   /** The local provider lost this PTY's endpoint; main re-attaches it so its output and input resume. */
   notePtyEndpointLoss(ptyId: string, lostConnection?: number): void {
-    const { output, ptyHost } = this.deps
+    const { output, ptyHost, queries } = this.deps
     // A live connection that refused input dropped no stream, so nothing was detached.
     if (lostConnection !== undefined) {
       output.outputSequences.noteEndpointLoss(ptyId, lostConnection)
     }
-    ptyHost.mainDaemonAttachments.noteEndpointLoss(ptyId)
+    const placement = { placeUnshownLiveTerminals: () => queries.restoredTerminals.place() }
+    ptyHost.mainDaemonAttachments.noteEndpointLoss(
+      ptyId,
+      placeUnshownAfterLoss(placement, lostConnection)
+    )
   }
 }

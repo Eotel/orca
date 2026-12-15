@@ -175,6 +175,16 @@ export async function placeUnshownLiveTerminalsBestEffort(
   }
 }
 
+/** A refused input on a live connection detached nothing, so it needs no fallback placement. */
+export function placeUnshownAfterLoss(
+  runtime: Parameters<typeof placeUnshownLiveTerminalsBestEffort>[0],
+  lostConnection: number | undefined
+): (() => void) | undefined {
+  return lostConnection === undefined
+    ? undefined
+    : () => void placeUnshownLiveTerminalsBestEffort(runtime)
+}
+
 export function exitingPtyIdsOf(sessions: readonly { id: string; exiting?: true }[]): Set<string> {
   return new Set(sessions.flatMap((session) => (session.exiting === true ? [session.id] : [])))
 }

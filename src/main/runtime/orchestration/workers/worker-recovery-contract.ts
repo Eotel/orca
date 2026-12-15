@@ -12,6 +12,7 @@ import type { PtyHost } from '../../terminal/lifecycle/pty-host-contract'
 import type { PtyRegistry } from '../../terminal/lifecycle/pty-registry-contract'
 import type { TerminalOutput } from '../../terminal/output/terminal-output-contract'
 import type { RuntimePtyWorktreeRecord } from '../../terminal/records/runtime-terminal-state-records'
+import type { TerminalQueries } from '../../terminal/query/terminal-queries-contract'
 import type { TerminalRecords } from '../../terminal/records/terminal-records-contract'
 import type { RuntimeWindow } from '../../window-ownership/runtime-window-contract'
 import type { WorkspaceLookups } from '../../workspaces/catalog/workspace-lookups-contract'
@@ -61,6 +62,7 @@ export type WorkerRecoveryDeps = {
   output: TerminalOutput
   input: TerminalInput
   tabs: SessionTabLists
+  queries: Pick<TerminalQueries, 'restoredTerminals'>
   chats: ChatTabs
   mobileTerminals: MobileTerminals
   workers: AgentWorkers

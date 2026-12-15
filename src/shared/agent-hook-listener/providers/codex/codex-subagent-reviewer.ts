@@ -1,13 +1,35 @@
+import type { HookListenerState } from '../../listener-state'
 import type { SkippedLineRecovery } from './codex-rollout-skipped-line-recovery'
 import { readJsonlCursor } from './codex-rollout-jsonl-cursor'
 import type { JsonRecord } from './codex-rollout-jsonl-format'
 import {
+  reviewerEvidenceDeferred,
   markReviewerEvidenceDeferred,
   rolloutCursorReadDeferred
 } from './codex-rollout-prefetch-scope'
 import { normalizedTranscriptPath } from './codex-rollout-paths'
 import { isCodexStatusTranscriptLine } from './codex-status-transcript-line'
 import type { CodexSubagentTranscriptState } from './codex-subagent-transcript'
+
+/** Codex PermissionRequest precedes reviewer/user decisions; suppress reviewer-owned waiting (STA-7698). request_user_input still blocks a human on PreToolUse (#9861). */
+export function resolveCodexApprovalOwnedState(
+  state: HookListenerState,
+  eventName: unknown,
+  paneKey: string,
+  transcriptPath: string | undefined,
+  stateName: 'working' | 'waiting' | 'done'
+): 'working' | 'waiting' | 'done' {
+  // Unread rollout bytes may hold a newer reviewer; show the prompt rather than risk hiding a human's approval.
+  if (stateName !== 'waiting' || eventName !== 'PermissionRequest' || reviewerEvidenceDeferred()) {
+    return stateName
+  }
+  return codexTurnApprovalsAreAutoReviewed(
+    state.codexSubagentTranscriptByPaneKey.get(paneKey),
+    transcriptPath
+  )
+    ? 'working'
+    : stateName
+}
 
 const REVIEWER_CURSOR_MAX_PATHS = 64
 

@@ -1,6 +1,12 @@
 import { CODEX_ASYNC_QUESTION_TOOL } from '../../native-chat/input/questions/codex-async-question-input'
 import type { AgentStatusEntry } from '../contracts/agent-status-types'
 
+export const ORCA_ACTIVE_QUESTION = 'OrcaQuestion'
+
+export function isAsyncQuestionTool(name: string | null | undefined): boolean {
+  return name === CODEX_ASYNC_QUESTION_TOOL || name === ORCA_ACTIVE_QUESTION
+}
+
 type WorksBehindQuestionRow = Pick<AgentStatusEntry, 'state' | 'subagents' | 'programStatus'> & {
   toolName?: string | null
 }
@@ -9,7 +15,7 @@ type WorksBehindQuestionRow = Pick<AgentStatusEntry, 'state' | 'subagents' | 'pr
 export function agentWorksBehindQuestion(row: WorksBehindQuestionRow): boolean {
   return (
     row.state === 'waiting' &&
-    row.toolName === CODEX_ASYNC_QUESTION_TOOL &&
+    isAsyncQuestionTool(row.toolName) &&
     row.programStatus?.state !== 'blocked' &&
     !row.subagents?.some((child) => child.state === 'waiting')
   )

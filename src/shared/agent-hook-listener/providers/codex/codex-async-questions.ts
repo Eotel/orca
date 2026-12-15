@@ -92,16 +92,15 @@ export function codexWaitBesideQuestion(
   hookPayload: Record<string, unknown>,
   reviewerOwnsApproval: boolean
 ): ToolSnapshot | undefined {
+  const callId = readString(hookPayload, 'tool_use_id')
   const open =
     (eventName === 'PermissionRequest' && !reviewerOwnsApproval) ||
-    (eventName === 'PreToolUse' &&
-      state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions?.size)
+    (eventName === 'PreToolUse' && callId)
       ? getOrCreateQuestions(state, paneKey)
       : state.codexAsyncQuestionsByPaneKey.get(paneKey)
   if (!open) {
     return undefined
   }
-  const callId = readString(hookPayload, 'tool_use_id')
   // Every hook passes here while a question is open; with no approval to settle, a call's end is only bookkeeping.
   if (eventName === 'PostToolUse' && open.approvals.length === 0) {
     if (callId) {

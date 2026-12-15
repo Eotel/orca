@@ -96,20 +96,58 @@ it.each(['before', 'after'])(
     const publish = bash('pnpm publish', 'publish')
     const lint = bash('pnpm lint', 'lint')
     report({ hook_event_name: 'PreToolUse', ...publish })
-    report({ hook_event_name: 'PermissionRequest', ...asked(publish) })
+    const approval = report({ hook_event_name: 'PermissionRequest', ...asked(publish) })
+    const parallel = [
+      { hook_event_name: 'PreToolUse', ...lint },
+      { hook_event_name: 'PostToolUse', ...lint }
+    ]
     if (order === 'before') {
-      report(ask)
+      parallel.forEach(report)
     }
     for (const event of [
-      { hook_event_name: 'PreToolUse', ...lint },
-      { hook_event_name: 'PostToolUse', ...lint },
+      ...(order === 'before' ? [ask] : parallel),
       { hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }
     ]) {
       const row = report(event)
-      expect(row).toMatchObject({ state: 'waiting', toolInput: 'pnpm publish' })
+      expect(row).toMatchObject({
+        state: 'waiting',
+        toolInput: 'pnpm publish',
+        interactivePrompt: approval.interactivePrompt
+      })
       expect(agentWorksBehindQuestion(row)).toBe(false)
     }
     expect(report({ hook_event_name: 'PostToolUse', ...publish }).state).toBe('working')
+  }
+)
+
+it.each(['parallel', 'upload'])(
+  'matches the %s call started before the external question',
+  (kind) => {
+    const report = codexPane()
+    report({ hook_event_name: 'UserPromptSubmit', prompt: 'Publish' })
+    const call =
+      kind === 'parallel'
+        ? { ...bash('git push', 'app'), cwd: '/app' }
+        : {
+            tool_name: 'mcp__docs__upload',
+            tool_use_id: 'upload',
+            tool_input: { file: '/tmp/doc.pdf' }
+          }
+    const sibling = { ...bash('git push', 'api'), cwd: '/api' }
+    report({ hook_event_name: 'PreToolUse', ...call })
+    report({ hook_event_name: 'PreToolUse', ...sibling })
+    report({ hook_event_name: 'PermissionRequest', ...asked(call) })
+    report({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+    expect(report({ hook_event_name: 'PostToolUse', ...sibling }).toolName).toBe(call.tool_name)
+    const done = report({
+      hook_event_name: 'PostToolUse',
+      ...call,
+      tool_input: kind === 'parallel' ? call.tool_input : { file: { file_id: 'file-1' } }
+    })
+    expect(done.toolInput).toBe('Where?')
+    expect(report({ hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }).state).toBe(
+      'working'
+    )
   }
 )
 

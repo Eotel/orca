@@ -48,8 +48,9 @@ export function externalQuestionFields(
     workingMode: undefined,
     mainAgent: { state: 'waiting', stateStartedAt: lead.stateStartedAt }
   }
-  if (lead.state !== 'done' && state.codexAsyncQuestionsByPaneKey.get(paneKey)?.approvals.length) {
-    return waiting
+  const approval = state.codexAsyncQuestionsByPaneKey.get(paneKey)?.approvals.at(-1)
+  if (lead.state !== 'done' && approval) {
+    return { ...waiting, ...approval.shown }
   }
   const question = lead.externalQuestions.values().next().value
   if (!question) {

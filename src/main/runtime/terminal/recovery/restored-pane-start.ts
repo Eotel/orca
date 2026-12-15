@@ -43,6 +43,7 @@ export type RestoredPaneTrigger = {
   automatic?: boolean
   /** Only the start that actually resumed this conversation may continue its interrupted turn. */
   reboot?: ResumedAgentSession & { onResume: (terminal: RuntimeTerminalCreate) => void }
+  lostSessionId?: string
   /** A user's own tab open or Start; without it a stopped WSL distro holds the start. */
   wslUserAct?: true
   targetsHost?: boolean

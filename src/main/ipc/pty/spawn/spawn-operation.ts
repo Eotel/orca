@@ -1,4 +1,5 @@
 import * as hooks from '../../../agent-hooks/installation/managed-agent-hook-status-report'
+import { keepsDeferredLostRestoreBinding } from './lost-session-restore-deferral'
 import { takeReplacedPaneOwner, type PaneSpawnOperation } from '../pane/pane-spawn-operation'
 import { adoptedOutcome, type PtySpawnOutcome } from './spawn-outcome'
 import type {
@@ -297,7 +298,7 @@ async function runTrackedPtySpawn<State extends PtySpawnOperationState>(
     adapter.releaseHiddenMark?.()
     cancelRegistration(ctx)
     restoreProvisionalPtySize(ctx)
-    if (ctx.replacedPaneOwner) {
+    if (ctx.replacedPaneOwner && !keepsDeferredLostRestoreBinding(ctx, args.sessionId, error)) {
       await releaseBindingOfFailedStart(ctx.deps.store, ctx.replacedPaneOwner, {
         providerReached: ctx.providerReached === true,
         error

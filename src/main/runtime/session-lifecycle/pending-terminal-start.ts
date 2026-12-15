@@ -1,6 +1,7 @@
 import type { RuntimeMobileSessionTerminalTab } from '#shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import type { RuntimeMobileSessionCreateTerminalResult } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import { parseAppSshPtyId } from '#shared/remote-runtime/ssh/ssh-pty-id'
+import { readTerminalSpawnDeferral } from '#shared/terminal/pty/admission/spawn-admission-contract'
 import { isWorktreeTerminalsSleepingError } from '#shared/workspace/lifecycle/workspace-sleep'
 import { holderOfTabList } from '../session-tabs/person/person-workspace-target'
 import type {
@@ -8,6 +9,7 @@ import type {
   MobileTerminalResumeCommand
 } from '../terminal/launch/mobile-terminal-startup'
 import type { OwnedMobileTerminals } from '../terminal/launch/owned-mobile-terminals'
+import { restoredPaneResumeFields } from '../terminal/recovery/restored-pane-resume-fields'
 import type { RestoredPaneTrigger } from '../terminal/recovery/restored-pane-start'
 import { claimMovedPaneHistorySession } from './projection/moved-pane-history-claim'
 import { markResumedRecordLive, trackPaneResume } from './projection/sleep-record-pane-claim'
@@ -108,7 +110,7 @@ export async function startPendingTerminal(
     }
     return created
   } catch (err) {
-    paneResume.claim?.settleFailure(dispatched, err)
+    paneResume.claim?.settleFailure(dispatched && !readTerminalSpawnDeferral(err), err)
     if (
       !(automatic && isWorktreeTerminalsSleepingError(err)) &&
       sessionId &&
@@ -138,14 +140,7 @@ function pendingTerminalOptions(
     ...(launchToken ? { launchToken } : {}),
     ...(presentation ? { presentation } : {}),
     launchAgent: agentStartup.launchAgent ?? tab.launchAgent,
-    // Restore admission must authorize resumes too.
-    ...('resumeProviderSession' in agentStartup
-      ? {
-          resumeProviderSession: agentStartup.resumeProviderSession,
-          resumeOrigin: 'saved' as const,
-          spawnIntent: automatic ? 'automatic-restore' : 'user-resume'
-        }
-      : {}),
+    ...restoredPaneResumeFields(agentStartup, trigger),
     launchRuntime: agentStartup.launchRuntime,
     targetGroupId: trigger.targetGroupId,
     ...(wslUserAct ? { wslUserAct } : {}),

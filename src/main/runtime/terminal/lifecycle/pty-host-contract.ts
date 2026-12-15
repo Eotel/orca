@@ -14,7 +14,7 @@ import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree
 import type { WorkspaceLookups } from '../../workspaces/catalog/workspace-lookups-contract'
 import type { SavedSessions } from '../../workspaces/session-hosts/saved-sessions-contract'
 import type { StartupPrompts } from '../../workspaces/startup/startup-prompts-contract'
-import type { LiveTerminalPlacementPorts } from '../adoption/unshown-live-terminal-placement'
+import type { RestoredTerminalPlacementHost } from '../../workspaces/persisted-surfaces/restored-terminal-placement'
 import type { PtyExecutionContexts } from '../launch/pty-execution-contexts'
 import type { HeadlessScreens } from '../output/headless-screens-contract'
 import type { TerminalQueries } from '../query/terminal-queries-contract'
@@ -57,7 +57,7 @@ export type PtyHost = {
   wslDistroOf(ptyId: string): string | undefined
   setWslDistro(ptyId: string, distro: string): void
   forgetWslDistro(ptyId: string): void
-  refreshEveryWorkspaceInventory(): ReturnType<LiveTerminalPlacementPorts['refreshInventory']>
+  refreshEveryWorkspaceInventory(): ReturnType<RestoredTerminalPlacementHost['refreshInventory']>
   hasOwnedPtyCandidate: SessionPtyOwnership['worktreeHasCandidate']
   recentlyExpiredSshTabIds(): ReturnType<ExpiredSshPaneLeases['collectTabIdsByWorktree']>
   markPtyLivenessUnverifiable(ptyId: string, reason: string): void

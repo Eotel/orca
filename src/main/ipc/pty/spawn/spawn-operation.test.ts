@@ -7,6 +7,7 @@ import {
 } from '../../../startup/quit/host-shutdown-state'
 import { LocalPtyHostShuttingDownError } from '../provider/local-startup-promises'
 import { WindowOwnershipService } from '../../../runtime/window-ownership/window-ownership'
+import { TerminalSpawnDeferredError } from '../../../daemon/admission/terminal-spawn-deferred-error'
 import { runPtySpawn } from './spawn-operation'
 import { createRuntimePtySpawnState } from '../runtime/spawn-state'
 import type { PtyRuntimeControllerDeps } from '../runtime/controller-deps'
@@ -84,4 +85,53 @@ it('leaves no minted binding after a pending quit cancels dispatch and is vetoed
     clearHostQuitPending()
   }
   expect(windowOwnership.hasPtyBinding('canceled')).toBe(false)
+})
+
+it('keeps the original binding for a deferred lost agent but releases it on launch failure', async () => {
+  const worktreeId = 'repo::/workspace'
+  const pane = {
+    worktreeId,
+    tabId: 'tab',
+    leafId: '11111111-1111-4111-8111-111111111111',
+    hostId: undefined
+  }
+  const sessionId = `${worktreeId}@@agent`
+  let binding: string | undefined = sessionId
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the inherited operation only needs startup, cwd and binding retirement before rejection.
+  const deps = {
+    getLocalPtyStartupPromise: () => undefined,
+    resolvePtySpawnStartupCwd: () => '/workspace',
+    store: {
+      retirePtyBinding: async () => {
+        binding = undefined
+        return true
+      }
+    }
+  } as unknown as PtyRuntimeControllerDeps
+  const reject = (error: Error) => {
+    const state = createRuntimePtySpawnState(deps, {
+      cols: 80,
+      rows: 24,
+      sessionId,
+      worktreeId,
+      paneSpawnOperation: { mustExist: true, replacedOwner: { ptyId: sessionId, pane } }
+    })
+    state.spawnOptions.spawnIntent = 'lost-session-restore'
+    return runPtySpawn({
+      state,
+      prepare: async () => {
+        throw error
+      },
+      facts: () => ({ sessionId, paneKey: null }),
+      commit: async () => {
+        throw new Error('unreachable')
+      }
+    })
+  }
+  await expect(reject(new TerminalSpawnDeferredError('deadline'))).rejects.toThrow(
+    'terminal_spawn_deferred:deadline'
+  )
+  expect(binding).toBe(sessionId)
+  await expect(reject(new Error('ENOENT'))).rejects.toThrow('ENOENT')
+  expect(binding).toBeUndefined()
 })

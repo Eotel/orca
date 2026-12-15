@@ -1,3 +1,5 @@
+import { LostAgentRestores } from '../../terminal/recovery/lost-agent-restores'
+import { beginLocalPtyLossCheck } from '../../../ipc/pty/provider/live-local-pty-ledger'
 import { teammateOfPty } from '../../terminal/records/runtime-terminal-state-records'
 import type { TerminalIdentitySource } from '../../terminal/identity/terminal-identity-source'
 import type { PtyPaneOf } from '../../terminal/surface/pty-pane-query'
@@ -15,15 +17,26 @@ import {
 } from '../../terminal/adoption/unshown-live-terminal-placement'
 import { onLocalPtyProviderRebound } from '../../../providers/pty/local-provider-rebound'
 import {
+  isPtyIdMintedForAnotherWorkspace,
   panesBoundToAnotherWorkspace,
   panesBoundToGoneLocalTerminals,
   panesBoundToLiveLocalTerminals
 } from '../../terminal/recovery/foreign-pane-bindings'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import { getExplicitWorktreeIdSelector } from '../catalog/runtime-worktree-selection'
 import { followExportedPaneKeys } from '../../terminal/identity/exported-pane-key-follow'
 
 export const FIRST_SURFACE_PLACEMENT_WAIT_MS = 500
+
+type LocalTerminalCensus = NonNullable<
+  Awaited<ReturnType<LiveTerminalPlacementPorts['refreshInventory']>>
+> & {
+  queriedHostIds: ReadonlySet<ExecutionHostId>
+  allLivePtyIds: ReadonlySet<string>
+}
 
 export type RestoredTerminalPlacementHost = {
   getStore(): RuntimeStore | null
@@ -32,10 +45,11 @@ export type RestoredTerminalPlacementHost = {
   /** Whether this host's local terminals survive a restart. */
   keepsLocalTerminals(): boolean
   awaitLocalProviderStartup(): Promise<void> | undefined
-  refreshInventory: LiveTerminalPlacementPorts['refreshInventory']
+  refreshInventory: () => Promise<LocalTerminalCensus | null>
   isStillBinding: LiveTerminalPlacementPorts['isStillBinding']
   applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>
   setPaneSleeping(paneKey: string, sleeping: boolean): void
+  startPane: ConstructorParameters<typeof LostAgentRestores>[1]
 }
 
 /** Shows live terminals no saved pane holds, at startup, window load, attach and provider rebind. */
@@ -49,7 +63,14 @@ export class RestoredTerminalPlacement {
   private stopFollowingProviderRebinds: (() => void) | null = null
   private localPtyProviderStartupAwaiter: (() => Promise<void>) | null = null
 
-  constructor(private readonly host: RestoredTerminalPlacementHost) {}
+  private readonly lostAgentRestores: LostAgentRestores
+
+  constructor(private readonly host: RestoredTerminalPlacementHost) {
+    this.lostAgentRestores = new LostAgentRestores(
+      () => host.getStore()?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID),
+      (pane, trigger) => host.startPane(pane, trigger)
+    )
+  }
 
   setProviderStartupAwaiter(awaiter: (() => Promise<void>) | null): void {
     this.localPtyProviderStartupAwaiter = awaiter
@@ -138,11 +159,16 @@ export class RestoredTerminalPlacement {
       }
       return { placed: [], declined: [] }
     }
+    const finishLossCheck = scope === 'all' ? await beginLocalPtyLossCheck() : undefined
     let censusRead = false
+    let localLive: ReadonlySet<string> | undefined
     const placement = await placeUnshownLiveTerminals({
       refreshInventory: async () => {
         const inventory = await this.host.refreshInventory()
         censusRead = inventory !== null
+        if (inventory?.queriedHostIds.has(LOCAL_EXECUTION_HOST_ID)) {
+          localLive = inventory.allLivePtyIds
+        }
         return inventory
       },
       // A teammate's terminal comes back in their own list, never as a tab of the host's window.
@@ -173,24 +199,31 @@ export class RestoredTerminalPlacement {
     })
     // Only a census that answered proves a terminal gone; an unread one leaves panes as they are.
     if (censusRead && scope === 'all') {
-      this.reconcileLocalBoundPaneSleepStatuses()
+      this.reconcileLocalBoundPaneSleepStatuses(
+        localLive ? finishLossCheck?.(localLive) : undefined
+      )
     }
     return placement
   }
 
-  private markDeadBoundPanesSleeping(): void {
+  private markDeadBoundPanesSleeping(lost?: ReadonlySet<string>): void {
     const session = this.host.getStore()?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
-    for (const paneKey of session
-      ? panesBoundToGoneLocalTerminals(
-          session,
-          (ptyId) => this.host.terminals.ptys.get(ptyId)?.connected === true
-        )
-      : []) {
-      this.host.setPaneSleeping(paneKey, true)
+    if (!session) {
+      return
+    }
+    const gone = panesBoundToGoneLocalTerminals(
+      session,
+      (id) => this.host.terminals.ptys.get(id)?.connected === true
+    )
+    for (const { ptyId, ...pane } of gone) {
+      this.host.setPaneSleeping(`${pane.tabId}:${pane.leafId}`, true)
+      if (lost?.has(ptyId) && !isPtyIdMintedForAnotherWorkspace(ptyId, pane.worktreeId)) {
+        this.lostAgentRestores.request(pane, ptyId)
+      }
     }
   }
 
-  private reconcileLocalBoundPaneSleepStatuses(): void {
+  private reconcileLocalBoundPaneSleepStatuses(lost?: ReadonlySet<string>): void {
     const session = this.host.getStore()?.getWorkspaceSession?.(LOCAL_EXECUTION_HOST_ID)
     if (!session) {
       return
@@ -200,9 +233,7 @@ export class RestoredTerminalPlacement {
     for (const paneKey of panesBoundToLiveLocalTerminals(session, isLive)) {
       this.host.setPaneSleeping(paneKey, false)
     }
-    for (const paneKey of panesBoundToGoneLocalTerminals(session, isLive)) {
-      this.host.setPaneSleeping(paneKey, true)
-    }
+    this.markDeadBoundPanesSleeping(lost)
   }
 
   /** A pane bound to a terminal another workspace owns starts fresh; that terminal is placed home. */

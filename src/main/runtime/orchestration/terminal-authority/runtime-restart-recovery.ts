@@ -18,11 +18,16 @@ import { RestartWorkerStopReporter } from '../workers/turn-stops/restart-worker-
 import { UnconfirmedWorkerStartReporter } from '../workers/turn-stops/unconfirmed-worker-start-reporter'
 import type { UnconfirmedStartDelivery } from '../workers/turn-stops/unconfirmed-start-evidence'
 import { settleRestartCutStart } from '../workers/turn-stops/awaiting-worker-start-report'
-import { RestoredTerminalPlacement } from '../../workspaces/persisted-surfaces/restored-terminal-placement'
+import {
+  RestoredTerminalPlacement,
+  type RestoredTerminalPlacementHost
+} from '../../workspaces/persisted-surfaces/restored-terminal-placement'
 import type {
-  LiveTerminalPlacement,
-  LiveTerminalPlacementPorts
-} from '../../terminal/adoption/unshown-live-terminal-placement'
+  RestoredPane,
+  RestoredPaneTrigger,
+  StartedPty
+} from '../../terminal/recovery/restored-pane-start'
+import type { LiveTerminalPlacement } from '../../terminal/adoption/unshown-live-terminal-placement'
 import type { WindowLayoutCommand } from '../../terminal/layout/runtime-layout-apply'
 import { readShutdownReconnectFacts } from '../../terminal/recovery/runtime-shutdown-reconnect-facts'
 import type { ShutdownReconnectFacts } from '../../terminal/recovery/shutdown-reconnect-facts'
@@ -45,6 +50,10 @@ export abstract class RuntimeRestartRecovery extends RuntimeOrchestrationDatabas
     TerminalWorkerTurnStops,
     'reportRestingPane' | 'backgroundWaits'
   >
+  abstract ensureRestoredPaneStarted(
+    pane: RestoredPane,
+    trigger?: RestoredPaneTrigger
+  ): Promise<StartedPty | null>
   abstract applyLayoutCommand(command: WindowLayoutCommand): Promise<LayoutApplyReply>
   protected abstract notePaneSleeping(paneKey: string): void
   protected abstract clearPaneSleepingStatus(paneKey: string): void
@@ -94,7 +103,8 @@ export abstract class RuntimeRestartRecovery extends RuntimeOrchestrationDatabas
       this.terminalLeases.hasActiveSpawns(pty.worktreeId),
     applyLayoutCommand: (command) => this.applyLayoutCommand(command),
     setPaneSleeping: (paneKey, sleeping) =>
-      sleeping ? this.notePaneSleeping(paneKey) : this.clearPaneSleepingStatus(paneKey)
+      sleeping ? this.notePaneSleeping(paneKey) : this.clearPaneSleepingStatus(paneKey),
+    startPane: (pane, trigger) => this.ensureRestoredPaneStarted(pane, trigger)
   })
 
   protected readonly legacyWorkerAdoption = new LegacyWorkerTerminalAdoption({
@@ -276,7 +286,7 @@ export abstract class RuntimeRestartRecovery extends RuntimeOrchestrationDatabas
   }
 
   private async refreshEveryWorkspaceInventory(): ReturnType<
-    LiveTerminalPlacementPorts['refreshInventory']
+    RestoredTerminalPlacementHost['refreshInventory']
   > {
     // Project-group folder workspaces are not in the worktree map; they resolve on their own.
     const workspaces = [

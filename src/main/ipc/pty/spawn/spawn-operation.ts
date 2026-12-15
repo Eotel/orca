@@ -1,4 +1,5 @@
 import * as hooks from '../../../agent-hooks/installation/managed-agent-hook-status-report'
+import { keepsDeferredLostRestoreBinding } from './lost-session-restore-deferral'
 import { takeReplacedPaneOwner, type PaneSpawnOperation } from '../pane/pane-spawn-operation'
 import { adoptedOutcome, type PtySpawnOutcome } from './spawn-outcome'
 import type {
@@ -59,7 +60,6 @@ export async function runPtySpawn<State extends PtySpawnOperationState>(
   const args = ctx.args
   ctx.preAdoptedStablePane = args.adoptedStablePane ?? null
   ctx.paneSpawnOperation = args.paneSpawnOperation
-  // From here this start owns the dead binding: its catch retires it on any failure.
   const keptByCaller = takeReplacedPaneOwner(args.paneSpawnOperation)
   ctx.replacedPaneOwner ??= keptByCaller ?? null
   const replacementKey = adapter.replace ? resolveEarlyPaneSpawnReservationKey(args) : null
@@ -269,7 +269,7 @@ export async function runPtySpawn<State extends PtySpawnOperationState>(
     adapter.releaseHiddenMark?.()
     cancelRegistration(ctx)
     restoreProvisionalPtySize(ctx)
-    if (ctx.replacedPaneOwner) {
+    if (ctx.replacedPaneOwner && !keepsDeferredLostRestoreBinding(ctx, args.sessionId, error)) {
       await releaseStoppedPaneBinding(ctx.deps.store, ctx.replacedPaneOwner)
     }
     // Every failure settles the exact reservation so later starts can acquire it.

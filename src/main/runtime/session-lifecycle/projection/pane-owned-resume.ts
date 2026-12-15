@@ -60,14 +60,13 @@ export class PaneOwnedResume {
   }
 
   /** Whether main resumes this record into its pane. */
-  ownsRecord(record: SleepingAgentSessionRecord): boolean {
+  ownsRecord(record: SleepingAgentSessionRecord, paneKey = record.paneKey): boolean {
     // Originless legacy records (#29303) are the window's to clean up, unless main holds their pane.
     return (
       record.origin === 'live' ||
       record.origin === 'quit' ||
       record.origin === 'worktree-sleep' ||
-      (record.origin === undefined &&
-        this.host.mainHoldsSleptPane(record.worktreeId, record.paneKey))
+      (record.origin === undefined && this.host.mainHoldsSleptPane(record.worktreeId, paneKey))
     )
   }
 
@@ -119,7 +118,11 @@ export class PaneOwnedResume {
             Date.now()
           )
         : null
-    const record = stored ? (this.ownsRecord(stored) ? stored : null) : (fromHookRows ?? fromHint)
+    const record = stored
+      ? this.ownsRecord(stored, stablePaneKey)
+        ? stored
+        : null
+      : (fromHookRows ?? fromHint)
     if (
       reboot &&
       (!record ||

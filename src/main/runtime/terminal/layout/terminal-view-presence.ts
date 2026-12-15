@@ -1,3 +1,4 @@
+import { placeUnshownLiveTerminalsBestEffort } from '../adoption/unshown-live-terminal-placement'
 import { setTimeout as delay } from 'node:timers/promises'
 import { OrcaRuntimeWithRecordAgentPromptLifecycleState } from '../output/terminal-output-generation'
 import {
@@ -174,7 +175,12 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
         })
       )
     }
-    this.mainDaemonAttachments.noteEndpointLoss(ptyId)
+    this.mainDaemonAttachments.noteEndpointLoss(
+      ptyId,
+      lostConnection === undefined
+        ? undefined
+        : () => void placeUnshownLiveTerminalsBestEffort(this)
+    )
   }
 
   /** Input waits, bounded, for main's in-flight re-attach after an endpoint loss instead of being refused. */

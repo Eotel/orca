@@ -1,6 +1,7 @@
 // A start takes the spawn lease of the list its workspace names, on the Home it runs in: a teammate's
 // own start is never refused by, nor wakes, the owner's sleep of the Home (worktree-terminal-sleep-key.ts).
 import { expect, it } from 'vitest'
+import { TerminalSpawnDeferredError } from '../../../daemon/admission/terminal-spawn-deferred-error'
 import { runPtySpawn } from './spawn-operation'
 import { createRuntimePtySpawnState } from '../runtime/spawn-state'
 import type { PtyRuntimeControllerDeps } from '../runtime/controller-deps'
@@ -61,4 +62,53 @@ it('takes the spawn lease of the list its workspace names, on the Home it runs i
     list: 'host',
     target: expect.objectContaining({ id: home })
   })
+})
+
+it('keeps the original binding for a deferred lost agent but releases it on launch failure', async () => {
+  const worktreeId = 'repo::/workspace'
+  const pane = {
+    worktreeId,
+    tabId: 'tab',
+    leafId: '11111111-1111-4111-8111-111111111111',
+    hostId: undefined
+  }
+  const sessionId = `${worktreeId}@@agent`
+  let binding: string | undefined = sessionId
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the inherited operation only needs startup, cwd and binding retirement before rejection.
+  const deps = {
+    getLocalPtyStartupPromise: () => undefined,
+    resolvePtySpawnStartupCwd: () => '/workspace',
+    store: {
+      retirePtyBinding: async () => {
+        binding = undefined
+        return true
+      }
+    }
+  } as unknown as PtyRuntimeControllerDeps
+  const reject = (error: Error) => {
+    const state = createRuntimePtySpawnState(deps, {
+      cols: 80,
+      rows: 24,
+      sessionId,
+      worktreeId,
+      paneSpawnOperation: { mustExist: true, replacedOwner: { ptyId: sessionId, pane } }
+    })
+    state.spawnOptions.spawnIntent = 'lost-session-restore'
+    return runPtySpawn({
+      state,
+      prepare: async () => {
+        throw error
+      },
+      facts: () => ({ sessionId, paneKey: null }),
+      commit: async () => {
+        throw new Error('unreachable')
+      }
+    })
+  }
+  await expect(reject(new TerminalSpawnDeferredError('deadline'))).rejects.toThrow(
+    'terminal_spawn_deferred:deadline'
+  )
+  expect(binding).toBe(sessionId)
+  await expect(reject(new Error('ENOENT'))).rejects.toThrow('ENOENT')
+  expect(binding).toBeUndefined()
 })

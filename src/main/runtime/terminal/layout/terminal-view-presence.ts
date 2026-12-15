@@ -175,12 +175,12 @@ export abstract class OrcaRuntimeWithNotifyRemoteTerminalViewPresenceChanged ext
         })
       )
     }
-    this.mainDaemonAttachments.noteEndpointLoss(ptyId)
-    if (lostConnection !== undefined) {
-      void this.mainDaemonAttachments
-        .pendingReattach(ptyId)
-        ?.then((attached) => (attached ? undefined : placeUnshownLiveTerminalsBestEffort(this)))
-    }
+    this.mainDaemonAttachments.noteEndpointLoss(
+      ptyId,
+      lostConnection === undefined
+        ? undefined
+        : () => void placeUnshownLiveTerminalsBestEffort(this)
+    )
   }
 
   /** Input waits, bounded, for main's in-flight re-attach after an endpoint loss instead of being refused. */

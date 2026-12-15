@@ -1,3 +1,4 @@
+import { readTerminalSpawnDeferral } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
 import { takeReplacedPaneOwner, type PaneSpawnOperation } from '../pane/pane-spawn-operation'
 import type { AdoptStablePaneArgs } from '../ipc/spawn-types'
 import { adoptedOutcome, type PtySpawnOutcome } from './spawn-outcome'
@@ -84,7 +85,6 @@ export async function runPtySpawn<State extends PtySpawnOperationState>(
   const args = ctx.args
   ctx.preAdoptedStablePane = args.adoptedStablePane ?? null
   ctx.paneSpawnOperation = args.paneSpawnOperation
-  // From here this start owns the dead binding: its catch retires it on any failure.
   const keptByCaller = takeReplacedPaneOwner(args.paneSpawnOperation)
   ctx.replacedPaneOwner ??= keptByCaller ?? null
   const replacementKey = adapter.replace ? resolveEarlyPaneSpawnReservationKey(args) : null
@@ -286,7 +286,11 @@ export async function runPtySpawn<State extends PtySpawnOperationState>(
     adapter.releaseHiddenMark?.()
     cancelRegistration(ctx)
     restoreProvisionalPtySize(ctx)
-    if (ctx.replacedPaneOwner) {
+    const deferredRestore =
+      ctx.spawnOptions.spawnIntent === 'lost-session-restore' &&
+      ctx.replacedPaneOwner?.ptyId === args.sessionId &&
+      readTerminalSpawnDeferral(error)
+    if (ctx.replacedPaneOwner && !deferredRestore) {
       await releaseStoppedPaneBinding(ctx.deps.store, ctx.replacedPaneOwner)
     }
     // Every failure settles the exact reservation so later starts can acquire it.

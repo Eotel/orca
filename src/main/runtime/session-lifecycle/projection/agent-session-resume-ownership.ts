@@ -64,13 +64,16 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
   }
 
   /** Whether main resumes this record into its pane. */
-  protected isPaneOwnedResumeRecord(record: SleepingAgentSessionRecord): boolean {
+  protected isPaneOwnedResumeRecord(
+    record: SleepingAgentSessionRecord,
+    paneKey = record.paneKey
+  ): boolean {
     // Originless legacy records (#29303) are the window's to clean up, unless main holds their pane.
     return (
       record.origin === 'live' ||
       record.origin === 'quit' ||
       record.origin === 'worktree-sleep' ||
-      (record.origin === undefined && this.mainHoldsSleptPane(record.worktreeId, record.paneKey))
+      (record.origin === undefined && this.mainHoldsSleptPane(record.worktreeId, paneKey))
     )
   }
 
@@ -123,7 +126,7 @@ export abstract class OrcaRuntimeWithAgentSessionResumeOwnership extends OrcaRun
           )
         : null
     const record = stored
-      ? this.isPaneOwnedResumeRecord(stored)
+      ? this.isPaneOwnedResumeRecord(stored, stablePaneKey)
         ? stored
         : null
       : (fromHookRows ?? fromHint)

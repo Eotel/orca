@@ -84,25 +84,34 @@ it('skips only the native question while an external question is open', () => {
   expect(post({ hook_event_name: 'Stop' }).payload.state).toBe('waiting')
 })
 
-it('keeps the approval visible through parallel work and external resolution', () => {
-  const report = codexPane()
-  report({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
-  report({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
-  const publish = bash('pnpm publish', 'publish')
-  const lint = bash('pnpm lint', 'lint')
-  report({ hook_event_name: 'PreToolUse', ...publish })
-  report({ hook_event_name: 'PermissionRequest', ...asked(publish) })
-  for (const event of [
-    { hook_event_name: 'PreToolUse', ...lint },
-    { hook_event_name: 'PostToolUse', ...lint },
-    { hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }
-  ]) {
-    const row = report(event)
-    expect(row).toMatchObject({ state: 'waiting', toolInput: 'pnpm publish' })
-    expect(agentWorksBehindQuestion(row)).toBe(false)
+it.each(['before', 'after'])(
+  'keeps the approval visible when it arrives %s the external question',
+  (order) => {
+    const report = codexPane()
+    report({ hook_event_name: 'UserPromptSubmit', prompt: 'Deploy' })
+    const ask = { hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' }
+    if (order === 'after') {
+      report(ask)
+    }
+    const publish = bash('pnpm publish', 'publish')
+    const lint = bash('pnpm lint', 'lint')
+    report({ hook_event_name: 'PreToolUse', ...publish })
+    report({ hook_event_name: 'PermissionRequest', ...asked(publish) })
+    if (order === 'before') {
+      report(ask)
+    }
+    for (const event of [
+      { hook_event_name: 'PreToolUse', ...lint },
+      { hook_event_name: 'PostToolUse', ...lint },
+      { hook_event_name: 'OrcaQuestionResolved', question_id: 'one' }
+    ]) {
+      const row = report(event)
+      expect(row).toMatchObject({ state: 'waiting', toolInput: 'pnpm publish' })
+      expect(agentWorksBehindQuestion(row)).toBe(false)
+    }
+    expect(report({ hook_event_name: 'PostToolUse', ...publish }).state).toBe('working')
   }
-  expect(report({ hook_event_name: 'PostToolUse', ...publish }).state).toBe('working')
-})
+)
 
 function workingBehindQuestion() {
   const report = codexPane()

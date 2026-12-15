@@ -93,8 +93,9 @@ export function codexWaitBesideQuestion(
   reviewerOwnsApproval: boolean
 ): ToolSnapshot | undefined {
   const open =
-    (eventName === 'PreToolUse' || eventName === 'PermissionRequest') &&
-    state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions?.size
+    (eventName === 'PermissionRequest' && !reviewerOwnsApproval) ||
+    (eventName === 'PreToolUse' &&
+      state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions?.size)
       ? getOrCreateQuestions(state, paneKey)
       : state.codexAsyncQuestionsByPaneKey.get(paneKey)
   if (!open) {
@@ -151,7 +152,10 @@ export function codexWaitBesideQuestion(
     }
   }
   const newest = open.approvals.at(-1)
-  if (!newest) {
+  if (
+    !newest ||
+    (!open.calls.size && !state.codexLeadStateByPaneKey.get(paneKey)?.externalQuestions)
+  ) {
     return undefined
   }
   const shown = { ...state.lastToolByPaneKey.get(paneKey), ...newest.shown }

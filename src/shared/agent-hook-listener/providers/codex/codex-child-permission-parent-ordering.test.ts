@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createHookListenerState, type HookListenerState } from '../../listener-state'
 import { normalizeHookPayload } from '../../normalization/normalize-hook-payload'
 import { upsertBoundedAgentHookStatus } from '../../state/agent-hook-status-cache'
+import { agentWorksBehindQuestion } from '../../../agent-status/lifecycle/agent-works-behind-question'
+import { transcriptPollUpdate } from '../../transcript-poll-policy'
 import { reconcileCodexStatusEvent } from './codex-session-start'
 import { pollCodexTranscriptStatus, readCodexTranscriptPoll } from './codex-transcript-poll'
 
@@ -92,6 +94,33 @@ function setupPane(startMs: number): {
   post({ hook_event_name: 'UserPromptSubmit', prompt: 'Investigate failure' })
   return { state, parentPath, childPath, post, poll }
 }
+
+it.each(['task_complete', 'turn_aborted'])(
+  'ends active work behind an external question on polled %s',
+  async (type) => {
+    const { parentPath, post, poll } = setupPane(1_700_000_000_000)
+    const asked = post({ hook_event_name: 'OrcaQuestion', question_id: 'one', question: 'Where?' })
+    const prior =
+      type === 'turn_aborted'
+        ? post({
+            hook_event_name: 'PermissionRequest',
+            tool_name: 'Bash',
+            tool_input: { command: 'pnpm publish' }
+          })
+        : asked
+    appendFileSync(
+      parentPath,
+      jsonl([{ type: 'event_msg', payload: { type, turn_id: 'turn-lead', reason: 'interrupted' } }])
+    )
+    const ended = await poll()
+    if (!prior || !ended) {
+      throw new Error('Expected a polled turn end')
+    }
+    const update = transcriptPollUpdate('codex', prior, ended)
+    expect(update?.payload.state).toBe(type === 'task_complete' ? 'waiting' : 'done')
+    expect(update && agentWorksBehindQuestion(update.payload)).toBe(false)
+  }
+)
 
 it('keeps a pending question across local child discovery and both agents stopping', async () => {
   const { state, parentPath, childPath, post, poll } = setupPane(1_700_000_000_000)

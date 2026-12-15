@@ -40,7 +40,7 @@ export function externalQuestionFields(
   working: boolean
 ) {
   const lead = state.codexLeadStateByPaneKey.get(paneKey)
-  if (!lead) {
+  if (!lead?.externalQuestions) {
     return undefined
   }
   const waiting = {
@@ -48,10 +48,10 @@ export function externalQuestionFields(
     workingMode: undefined,
     mainAgent: { state: 'waiting', stateStartedAt: lead.stateStartedAt }
   }
-  if (state.codexAsyncQuestionsByPaneKey.get(paneKey)?.approvals.length) {
+  if (lead.state !== 'done' && state.codexAsyncQuestionsByPaneKey.get(paneKey)?.approvals.length) {
     return waiting
   }
-  const question = lead.externalQuestions?.values().next().value
+  const question = lead.externalQuestions.values().next().value
   if (!question) {
     return undefined
   }

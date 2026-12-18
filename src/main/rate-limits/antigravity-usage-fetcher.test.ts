@@ -197,11 +197,20 @@ describe('fetchAntigravityRateLimits', () => {
     expect(result.error).toContain('Sign in with `agy`')
   })
 
-  it('reports a login with no quota groups as unavailable, not a failed refresh', async () => {
+  it.each([
+    { description: 'no groups', groups: [] },
+    {
+      description: 'groups with empty bucket lists',
+      groups: [
+        { name: 'Gemini Models', buckets: [] },
+        { name: 'Claude and GPT models', buckets: [] }
+      ]
+    }
+  ])('reports unavailable when agy returns $description', async ({ groups }) => {
     const stdout = JSON.stringify({
       status: 'SUCCESS',
       num_turns: 0,
-      command: { name: 'usage', data: { groups: [] } }
+      command: { name: 'usage', data: { groups } }
     })
     const result = await harness({ result: processResult({ stdout }) }).fetch()
 

@@ -168,7 +168,16 @@ export function parseAntigravityUsageEnvelope(value: unknown): AntigravityUsageR
     return null
   }
   const buckets = parseGroups(data.groups)
-  if (data.groups.length > 0 && buckets.length === 0) {
+  if (
+    buckets.length === 0 &&
+    !data.groups.every(
+      (group) =>
+        isRecord(group) &&
+        readString(group.name) !== null &&
+        Array.isArray(group.buckets) &&
+        group.buckets.length === 0
+    )
+  ) {
     return null
   }
   const summaryBuckets = selectAntigravitySummaryBuckets(buckets)

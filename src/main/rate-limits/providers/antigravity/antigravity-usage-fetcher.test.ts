@@ -94,6 +94,35 @@ it('holds automated polling when agy triggers interactive sign-in', async () => 
   expect(limits.usageMetadata?.retryAtMs).toBe(ANTIGRAVITY_SIGN_IN_HOLD_RETRY_AT_MS)
 })
 
+it.each([
+  { description: 'no groups', groups: [] },
+  {
+    description: 'groups with empty bucket lists',
+    groups: [
+      { name: 'Gemini Models', buckets: [] },
+      { name: 'Claude and GPT models', buckets: [] }
+    ]
+  }
+])('reports unavailable when agy returns $description', async ({ groups }) => {
+  const envelope = JSON.stringify({
+    status: 'SUCCESS',
+    num_turns: 0,
+    command: { name: 'usage', data: { groups } }
+  })
+  const limits = await fetchAntigravityRateLimits({
+    ...hostProbe,
+    runCommand: async (spec) =>
+      spec.args?.[0] === '--version'
+        ? { code: 0, signal: null, stdout: '1.5.15\n', stderr: '', timedOut: false }
+        : { code: 0, signal: null, stdout: `${envelope}\n`, stderr: '', timedOut: false },
+    resolveCommand: async () => '/usr/local/bin/agy'
+  })
+
+  expect(limits.status).toBe('unavailable')
+  expect(limits.usageMetadata?.failureKind).toBe('usage-unavailable')
+  expect(limits.error).toContain('no quota for this account')
+})
+
 it('spawns nothing when agy is not on PATH', async () => {
   const spawned: string[] = []
   const limits = await fetchAntigravityRateLimits({

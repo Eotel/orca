@@ -82,6 +82,7 @@ export const TERMINAL_INTERACTIVE_WAIT_PROBE_TIMEOUT_MS = 2_000
 export type RuntimeTerminalProjection = {
   lines: string[]
   draft?: string
+  draftIsSuggestion?: true
   tailRows?: RuntimeTerminalRowMetadata[]
 }
 

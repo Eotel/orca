@@ -83,7 +83,8 @@ describe('detectTerminalComposerDraft', () => {
       promptRow: 8,
       cursorRow: 8,
       endRow: 9,
-      promptGlyph: '❯'
+      promptGlyph: '❯',
+      suggestion: true
     })
   })
 

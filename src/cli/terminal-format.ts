@@ -137,6 +137,7 @@ export function formatTerminalRead(result: { terminal: RuntimeTerminalRead }): s
     `status: ${terminal.status}`,
     ...(terminal.source ? [`source: ${terminal.source}`] : []),
     ...(terminal.draft ? [`draft: ${JSON.stringify(terminal.draft)}`] : []),
+    ...(terminal.draftIsSuggestion ? ['draft is suggestion: true'] : []),
     ...(terminal.nextCursor !== null ? [`cursor: ${terminal.nextCursor}`] : []),
     ...oldestCursor,
     ...latestCursor,

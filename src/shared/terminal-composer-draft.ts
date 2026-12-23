@@ -20,6 +20,8 @@ export type TerminalComposerDraft = {
   cursorRow: number
   endRow: number
   promptGlyph: '❯' | '›' | '»'
+  /** Claude painted the whole text dim after the cursor, so nobody typed it. */
+  suggestion?: true
 }
 
 type TerminalComposerMatch = TerminalComposerDraft & { placeholder: boolean }
@@ -199,6 +201,14 @@ function detectTerminalComposer(
         cursorRow: context.cursorViewportRow,
         endRow: context.cursorViewportRow + continuationRows.length,
         promptGlyph: glyph,
+        ...(glyph === '❯' &&
+        index === cursorIndex &&
+        text &&
+        context.beforeCursor.trim() === glyph &&
+        !context.afterCursor.trim() &&
+        !context.typedRowsBelow.slice(0, continuationRows.length).some((typed) => typed.trim())
+          ? { suggestion: true as const }
+          : {}),
         placeholder: !text && placeholder
       }
     }
@@ -250,7 +260,8 @@ export function detectTerminalComposerDraft(
     promptRow: match.promptRow,
     cursorRow: match.cursorRow,
     endRow: match.endRow,
-    promptGlyph: match.promptGlyph
+    promptGlyph: match.promptGlyph,
+    ...(match.suggestion ? { suggestion: match.suggestion } : {})
   }
 }
 

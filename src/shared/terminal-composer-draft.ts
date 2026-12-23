@@ -205,6 +205,7 @@ function detectTerminalComposer(
         index === cursorIndex &&
         text &&
         context.beforeCursor.trim() === glyph &&
+        context.beforeCursor.trimStart().length <= glyph.length + 1 &&
         !context.afterCursor.trim() &&
         !context.typedRowsBelow.slice(0, continuationRows.length).some((typed) => typed.trim())
           ? { suggestion: true as const }

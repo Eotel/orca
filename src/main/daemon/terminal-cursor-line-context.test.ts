@@ -129,6 +129,12 @@ describe('readTerminalCursorLineContext', () => {
     ['a dim suggestion', '\x1b7\x1b[2mfix all of them\x1b[m\x1b8', 'fix all of them', true],
     ['typed text', 'fix all of them', 'fix all of them', undefined],
     [
+      'typed spaces before a dim suggestion',
+      '  \x1b7\x1b[2mfix all of them\x1b[m\x1b8',
+      'fix all of them',
+      undefined
+    ],
+    [
       'typed text with the cursor moved home',
       '\x1b7fix all of them\x1b8',
       'fix all of them',

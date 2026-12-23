@@ -157,7 +157,8 @@ export function buildVisibleSnapshotReadFallback(
   visibleLines: string[],
   limit: number | undefined,
   draft?: string,
-  tailRows?: RuntimeTerminalRowMetadata[]
+  tailRows?: RuntimeTerminalRowMetadata[],
+  draftIsSuggestion?: true
 ): RuntimeTerminalRead {
   const lineLimit = terminalReadLimit(limit, DEFAULT_TERMINAL_READ_LIMIT)
   const lineBoundedTail = visibleLines.slice(-lineLimit)
@@ -181,7 +182,8 @@ export function buildVisibleSnapshotReadFallback(
       read.limited || lineBoundedTail.length < visibleLines.length || charBoundedTail.limited,
     returnedLineCount: charBoundedTail.tail.length,
     source: 'screen',
-    ...(draft ? { draft } : {})
+    ...(draft ? { draft } : {}),
+    ...(draft && draftIsSuggestion ? { draftIsSuggestion } : {})
   }
 }
 

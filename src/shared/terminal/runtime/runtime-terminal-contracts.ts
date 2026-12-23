@@ -1,3 +1,4 @@
+import type { ComposerDraftRead } from './composer-draft-read'
 import type * as AgentSessionResume from '../../agent-session/lifecycle/agent-session-resume'
 import type { StartupCommandDelivery } from '../../agent-launch/startup/codex-startup-delivery'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
@@ -215,13 +216,12 @@ export type RuntimeTerminalRowMetadata = {
   trailingSpaces: number
 }
 
-export type RuntimeTerminalProjection = {
+export type RuntimeTerminalProjection = ComposerDraftRead & {
   lines: string[]
-  draft?: string
   tailRows?: RuntimeTerminalRowMetadata[]
 }
 
-export type RuntimeTerminalRead = {
+export type RuntimeTerminalRead = ComposerDraftRead & {
   handle: string
   status: RuntimeTerminalState
   tail: string[]
@@ -234,8 +234,6 @@ export type RuntimeTerminalRead = {
   latestCursor?: string
   returnedLineCount?: number
   source?: 'stream' | 'screen' | 'screen-unavailable'
-  /** UI-only composer text, excluded from `tail`. */
-  draft?: string
 }
 
 export type RuntimeTerminalRename = {

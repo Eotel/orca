@@ -264,6 +264,7 @@ export type RuntimeVisibleTerminalState = {
   lines: string[]
   tailRows?: RuntimeTerminalRowMetadata[]
   draft?: string
+  draftIsSuggestion?: true
   isAlternateScreen: boolean
   sequence: number
   generation: number

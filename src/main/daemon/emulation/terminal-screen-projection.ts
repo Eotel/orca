@@ -49,7 +49,12 @@ export function projectTerminalRows(
 export function projectTerminalTailLines(
   emulator: TerminalProjectionEmulator,
   limit: number
-): { lines: string[]; tailRows: RuntimeTerminalRowMetadata[]; draft?: string } {
+): {
+  lines: string[]
+  tailRows: RuntimeTerminalRowMetadata[]
+  draft?: string
+  draftIsSuggestion?: true
+} {
   const draft = detectTerminalComposerDraft(emulator.getCursorLineContext())
   const range = draft ? emulator.getVisibleBufferRange() : null
   const visibleCount =
@@ -61,7 +66,8 @@ export function projectTerminalTailLines(
   }
   return {
     ...projectTerminalRows(tail, limit),
-    ...(draft ? { draft: draft.text } : {})
+    ...(draft ? { draft: draft.text } : {}),
+    ...(draft?.suggestion ? { draftIsSuggestion: draft.suggestion } : {})
   }
 }
 
@@ -72,6 +78,7 @@ export function projectTerminalVisibleLines(
   lines: string[]
   tailRows: RuntimeTerminalRowMetadata[]
   draft?: string
+  draftIsSuggestion?: true
 } {
   const visible = emulator.getVisibleRows(options)
   const draft = detectTerminalComposerDraft(emulator.getCursorLineContext(undefined, options))
@@ -80,7 +87,8 @@ export function projectTerminalVisibleLines(
   }
   return {
     ...projectTerminalRows(visible),
-    ...(draft ? { draft: draft.text } : {})
+    ...(draft ? { draft: draft.text } : {}),
+    ...(draft?.suggestion ? { draftIsSuggestion: draft.suggestion } : {})
   }
 }
 

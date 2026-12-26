@@ -27,7 +27,10 @@ type TerminalProjectionEmulator = Pick<
 function projectComposer(
   emulator: TerminalProjectionEmulator,
   options?: TerminalGridReadOptions
-): { region: TerminalComposerDraft | null; typed: string | undefined } {
+): {
+  region: TerminalComposerDraft | null
+  painted: Pick<RuntimeTerminalProjection, 'draft' | 'composerDraft' | 'draftIsSuggestion'>
+} {
   const context = emulator.getCursorLineContext(undefined, options)
   const region = detectTerminalComposerDraft(context) ?? detectHiddenCursorMiniMaxCodeDraft(context)
   // Null means the typed text could not be verified, so report it as painted; '' means none was typed.
@@ -35,7 +38,17 @@ function projectComposer(
   const typed =
     region &&
     (readMiniMaxCodeComposerDraft(context) ?? readTerminalComposerTypedText(context) ?? region.text)
-  return { region, typed: typed || undefined }
+  // Typed spaces leave no typed text, yet the composer is the person's.
+  const untouched =
+    region?.promptGlyph === '❯' && typed === '' && /^\s*❯\s?$/.test(context?.beforeCursor ?? '')
+  return {
+    region,
+    painted: {
+      ...(typed ? { draft: typed } : {}),
+      ...(region ? { composerDraft: region.text } : {}),
+      ...(untouched ? { draftIsSuggestion: true } : {})
+    }
+  }
 }
 
 export function projectTerminalRows(
@@ -75,8 +88,8 @@ export function projectTerminalRows(
 export function projectTerminalTailLines(
   emulator: TerminalProjectionEmulator,
   limit: number
-): { lines: string[]; tailRows: RuntimeTerminalRowMetadata[]; draft?: string } {
-  const { region, typed } = projectComposer(emulator)
+): RuntimeTerminalProjection & { tailRows: RuntimeTerminalRowMetadata[] } {
+  const { region, painted } = projectComposer(emulator)
   const range = region ? emulator.getVisibleBufferRange() : null
   const visibleCount =
     range && range.endExclusive === range.totalLength ? range.endExclusive - range.start : 0
@@ -87,28 +100,22 @@ export function projectTerminalTailLines(
   }
   return {
     ...projectTerminalRows(tail, limit),
-    ...(typed ? { draft: typed } : {})
+    ...painted
   }
 }
 
 export function projectTerminalVisibleLines(
   emulator: TerminalProjectionEmulator,
   options?: TerminalGridReadOptions
-): {
-  lines: string[]
-  tailRows: RuntimeTerminalRowMetadata[]
-  draft?: string
-  composerDraft?: string
-} {
+): RuntimeTerminalProjection & { tailRows: RuntimeTerminalRowMetadata[] } {
   const visible = emulator.getVisibleRows(options)
-  const { region, typed } = projectComposer(emulator, options)
+  const { region, painted } = projectComposer(emulator, options)
   if (region) {
     blankComposerRows(visible, region)
   }
   return {
     ...projectTerminalRows(visible),
-    ...(typed ? { draft: typed } : {}),
-    ...(region ? { composerDraft: region.text } : {})
+    ...painted
   }
 }
 

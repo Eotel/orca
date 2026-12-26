@@ -1,3 +1,4 @@
+import type { ComposerDraftRead } from './composer-draft-read'
 import type * as AgentSessionResume from '../../agent-session/lifecycle/agent-session-resume'
 import type { StartupCommandDelivery } from '../../agent-launch/startup/codex-startup-delivery'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
@@ -215,13 +216,14 @@ export type RuntimeTerminalRowMetadata = {
   trailingSpaces: number
 }
 
-export type RuntimeTerminalProjection = Pick<RuntimeTerminalRead, 'draft' | 'tailRows'> & {
+export type RuntimeTerminalProjection = ComposerDraftRead & {
+  tailRows?: RuntimeTerminalRowMetadata[]
   lines: string[]
   /** The composer as painted, dim suggestions included, for internal held-prompt checks. */
   composerDraft?: string
 }
 
-export type RuntimeTerminalRead = {
+export type RuntimeTerminalRead = ComposerDraftRead & {
   handle: string
   status: RuntimeTerminalState
   tail: string[]
@@ -234,8 +236,6 @@ export type RuntimeTerminalRead = {
   latestCursor?: string
   returnedLineCount?: number
   source?: 'stream' | 'screen' | 'screen-unavailable'
-  /** Text the user typed in the composer, excluded from `tail`. A dim prompt suggestion is omitted. */
-  draft?: string
 }
 
 export type RuntimeTerminalRename = {

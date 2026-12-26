@@ -6,9 +6,20 @@ const state = vi.hoisted(
   (): {
     sleepingAgentSessionsByPaneKey: Record<string, SleepingAgentSessionRecord>
     terminalLayoutsByTabId: Record<string, TerminalLayoutSnapshot>
-  } => ({ sleepingAgentSessionsByPaneKey: {}, terminalLayoutsByTabId: {} })
+    unifiedTabsByWorktree: Record<string, never[]>
+    deleteStateByWorktreeId: Record<string, never>
+    getKnownWorktreeById: () => undefined
+  } => ({
+    sleepingAgentSessionsByPaneKey: {},
+    terminalLayoutsByTabId: {},
+    unifiedTabsByWorktree: {},
+    deleteStateByWorktreeId: {},
+    getKnownWorktreeById: () => undefined
+  })
 )
-vi.mock('@/store/index', () => ({ useAppStore: { getState: () => state } }))
+vi.mock('@/store/index', () => ({
+  useAppStore: { getState: () => state, subscribe: () => () => {} }
+}))
 import { takePendingBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
 import { takeSleepingAgentWakeRequest } from './sleeping-agent-wake-requests'
 import { registerHibernatedAgentWakeOwner } from './hibernated-agent-wake-owners'

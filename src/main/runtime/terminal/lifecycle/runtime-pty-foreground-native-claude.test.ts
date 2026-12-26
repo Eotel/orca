@@ -23,7 +23,8 @@ describe.skipIf(process.platform === 'win32')('native Claude foreground identity
       getPty: () => pty,
       touchSnapshot: () => {},
       finishDelayedSnapshot: () => {},
-      pendingAttach: () => undefined
+      pendingAttach: () => undefined,
+      releaseScreenIdle: () => {}
     })
 
     for (const name of ['claude', '2.1.295', 'claude', '2.1.295', '2.1.295']) {

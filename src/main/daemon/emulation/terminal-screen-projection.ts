@@ -34,7 +34,7 @@ function projectComposer(
   options?: TerminalGridReadOptions
 ): {
   region: TerminalComposerDraft | null
-  typed: string | undefined
+  painted: Pick<RuntimeTerminalProjection, 'draft' | 'composerDraft' | 'draftIsSuggestion'>
   pane: TerminalPaneColumns | undefined
 } {
   const context = emulator.getCursorLineContext(undefined, options)
@@ -44,7 +44,18 @@ function projectComposer(
   const typed =
     region &&
     (readMiniMaxCodeComposerDraft(context) ?? readTerminalComposerTypedText(context) ?? region.text)
-  return { region, typed: typed || undefined, pane: context?.paneColumns }
+  // Typed spaces leave no typed text, yet the composer is the person's.
+  const untouched =
+    region?.promptGlyph === '❯' && typed === '' && /^\s*❯\s?$/.test(context?.beforeCursor ?? '')
+  return {
+    region,
+    pane: context?.paneColumns,
+    painted: {
+      ...(typed ? { draft: typed } : {}),
+      ...(region ? { composerDraft: region.text } : {}),
+      ...(untouched ? { draftIsSuggestion: true } : {})
+    }
+  }
 }
 
 export function projectTerminalRows(
@@ -84,8 +95,8 @@ export function projectTerminalRows(
 export function projectTerminalTailLines(
   emulator: TerminalProjectionEmulator,
   limit: number
-): { lines: string[]; tailRows: RuntimeTerminalRowMetadata[]; draft?: string } {
-  const { region, typed, pane } = projectComposer(emulator)
+): RuntimeTerminalProjection & { tailRows: RuntimeTerminalRowMetadata[] } {
+  const { region, painted, pane } = projectComposer(emulator)
   const range = region ? emulator.getVisibleBufferRange() : null
   const visibleCount =
     range && range.endExclusive === range.totalLength ? range.endExclusive - range.start : 0
@@ -96,28 +107,22 @@ export function projectTerminalTailLines(
   }
   return {
     ...projectTerminalRows(tail, limit),
-    ...(typed ? { draft: typed } : {})
+    ...painted
   }
 }
 
 export function projectTerminalVisibleLines(
   emulator: TerminalProjectionEmulator,
   options?: TerminalGridReadOptions
-): {
-  lines: string[]
-  tailRows: RuntimeTerminalRowMetadata[]
-  draft?: string
-  composerDraft?: string
-} {
+): RuntimeTerminalProjection & { tailRows: RuntimeTerminalRowMetadata[] } {
   const visible = emulator.getVisibleRows(options)
-  const { region, typed, pane } = projectComposer(emulator, options)
+  const { region, painted, pane } = projectComposer(emulator, options)
   if (region) {
     blankComposerRows(emulator, visible, region, pane)
   }
   return {
     ...projectTerminalRows(visible),
-    ...(typed ? { draft: typed } : {}),
-    ...(region ? { composerDraft: region.text } : {})
+    ...painted
   }
 }
 

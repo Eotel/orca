@@ -88,7 +88,11 @@ export class TuiIdleVisibleReadProbe {
             ? isKnownReadyPromptBody(
                 askingText(() => snapshotText),
                 agent,
-                () => restoreProjectedComposerDraft(projection.tail, projection.draft),
+                () =>
+                  restoreProjectedComposerDraft(
+                    projection.tail,
+                    projection.draftIsSuggestion ? undefined : projection.draft
+                  ),
                 // Why read now: output since the probe started makes the pane clocked.
                 outputClockOf(this.host.evidence, pty) !== null
               )

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import { HeadlessEmulator } from '../../../daemon/emulation/headless-emulator'
 import { projectTerminalVisibleLines } from '../../../daemon/emulation/terminal-screen-projection'
+import type { RuntimeTerminalProjection } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import { buildVisibleSnapshotReadFallback } from '../output/tail/terminal-tail-read'
 
 const FRAME = '─'.repeat(80)
 
@@ -27,4 +29,39 @@ it('keeps typed text when the caret sits on a dim completion', async () => {
     `\x1b[?25l${FRAME}\r\n❯ /mo\x1b7\x1b[7md\x1b[27m\x1b[2mel\x1b[22m\r\n${FRAME}\x1b8`
   )
   expect(projection.draft).toBe('/mo')
+})
+
+function readDraft(projection: RuntimeTerminalProjection) {
+  const { draft, draftIsSuggestion } = buildVisibleSnapshotReadFallback(
+    { handle: 'term', status: 'running', tail: [], truncated: false, nextCursor: null },
+    projection,
+    undefined
+  )
+  return { draft, draftIsSuggestion }
+}
+
+it.each([
+  ['a dim suggestion', '\x1b7\x1b[2mfix all\x1b[m\x1b8', 'fix all', true],
+  ['typed text', 'fix all', 'fix all', undefined],
+  ['typed spaces before a suggestion', '  \x1b7\x1b[2mfix all\x1b[m\x1b8', 'fix all', undefined],
+  ['typed text with the cursor moved home', '\x1b7fix all\x1b8', 'fix all', undefined],
+  ['a typed command with a hint', '/model \x1b7\x1b[2m[model]\x1b[m\x1b8', '/model', undefined]
+])('a terminal read tells whether %s may be typed over', async (_name, painted, draft, flag) => {
+  const projection = await projectVisible(`${FRAME}\r\n❯\u00a0${painted}`)
+  expect(readDraft(projection)).toEqual({ draft, draftIsSuggestion: flag })
+})
+
+it('never calls typed text below a dim first line a suggestion', async () => {
+  const projection = await projectVisible(
+    `${FRAME}\r\n❯\u00a0\x1b7\x1b[2mdim\x1b[m\r\n  typed\x1b8`
+  )
+  const read = readDraft(projection)
+  expect(read.draft).toContain('typed')
+  expect(read.draftIsSuggestion).toBeUndefined()
+})
+
+it('keeps the suggestion mark of a fork 1.4.321 daemon and leaves older drafts unmarked', () => {
+  const older = { lines: ['❯'], draft: 'fix all' }
+  expect(readDraft({ ...older, draftIsSuggestion: true }).draftIsSuggestion).toBe(true)
+  expect(readDraft(older)).toEqual({ draft: 'fix all', draftIsSuggestion: undefined })
 })

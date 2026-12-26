@@ -1,6 +1,6 @@
 import type {
   RuntimeTerminalRead,
-  RuntimeTerminalRowMetadata,
+  RuntimeTerminalProjection,
   RuntimeTerminalState
 } from '../../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import { sliceFromCodeUnitStart } from '../../../../../shared/text/surrogate-safe-text-slice'
@@ -154,11 +154,10 @@ export function visibleNonBlankTerminalLines(lines: string[]): string[] {
 
 export function buildVisibleSnapshotReadFallback(
   read: RuntimeTerminalRead,
-  visibleLines: string[],
-  limit: number | undefined,
-  draft?: string,
-  tailRows?: RuntimeTerminalRowMetadata[]
+  { lines: visibleLines, tailRows, ...composer }: RuntimeTerminalProjection,
+  limit: number | undefined
 ): RuntimeTerminalRead {
+  const draft = composer.draft ?? composer.composerDraft
   const lineLimit = terminalReadLimit(limit, DEFAULT_TERMINAL_READ_LIMIT)
   const lineBoundedTail = visibleLines.slice(-lineLimit)
   const charBoundedTail = trimTerminalPreviewToCharacterBudget(
@@ -181,7 +180,8 @@ export function buildVisibleSnapshotReadFallback(
       read.limited || lineBoundedTail.length < visibleLines.length || charBoundedTail.limited,
     returnedLineCount: charBoundedTail.tail.length,
     source: 'screen',
-    ...(draft ? { draft } : {})
+    ...(draft ? { draft } : {}),
+    ...(draft && composer.draftIsSuggestion ? { draftIsSuggestion: true } : {})
   }
 }
 

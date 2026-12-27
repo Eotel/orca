@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { LostAgentRestores } from './lost-agent-restores'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import type { WorkspaceSessionState } from '#shared/workspace-session/workspace-session-state-types'
 import { PaneStarter } from './restored-pane-start'
 import { restoredPaneResumeFields } from './restored-pane-resume-fields'
 

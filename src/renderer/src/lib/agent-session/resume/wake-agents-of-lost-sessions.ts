@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store/index'
-import { parsePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
+import { parsePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import { getSleepingRecordTabId } from './sleeping-agent-wake-requests'
 import { rememberSessionsLostWithTheirDaemon } from './sessions-lost-with-their-daemon'
 import { wakeSleepingAgentsForWorktreeInBackground } from './wake-sleeping-agents-in-background'

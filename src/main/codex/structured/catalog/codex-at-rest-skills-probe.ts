@@ -1,4 +1,4 @@
-import { withCodexPluginDefaults } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
+import { withCodexPluginDefaults } from '#shared/agent-launch/startup/codex-plugin-defaults'
 import { delayUnlessAborted } from '../../../../shared/concurrency/abort-aware-delay'
 import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
 import * as Pools from './codex-at-rest-skills-probe-pools'

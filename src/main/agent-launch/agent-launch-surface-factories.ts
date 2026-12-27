@@ -21,7 +21,7 @@ import {
   structuredOnlyModelLaunchRefusal
 } from '../../shared/agent-launch/choices/agent-launch-model-preferences'
 import { OrchestrationError } from '../runtime/orchestration/orchestration-error'
-import { codexPluginLaunchOptIns } from '../../shared/agent-launch/startup/codex-plugin-defaults'
+import { codexPluginLaunchOptIns } from '#shared/agent-launch/startup/codex-plugin-defaults'
 import { assertOpenCodeModelLaunchPreferencesAbsent } from '../opencode/model-launch/opencode-model-startup-plan'
 
 /** Inject creation so orchestration can add subscriptions without duplicating launch sequencing. */

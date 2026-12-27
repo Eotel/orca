@@ -1,5 +1,5 @@
 import { CODEX_DISABLE_PLUGINS_ARGS } from '../../../codex-cli/codex-read-only-app-server-args'
-import { withCodexPluginDefaults } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
+import { withCodexPluginDefaults } from '#shared/agent-launch/startup/codex-plugin-defaults'
 import { codexOrcaHooksOffArgs } from './codex-structured-orca-hooks-off'
 import { CODEX_PERMISSION_CONFIG_ROOTS } from '../../../../shared/agent-launch/permissions/agent-permission-args'
 import { parse as parseToml } from 'smol-toml'

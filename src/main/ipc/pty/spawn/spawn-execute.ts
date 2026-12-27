@@ -36,7 +36,7 @@ import { settledDaemonRestart } from '../../../daemon/providers/lifecycle/daemon
 import { isHostStoppingOrShuttingDown } from '../../../host/host-shutdown-state'
 import { assertNoMoveMetPtyStart } from '../../../pty/host-env/spawn-cwd'
 import { noteLocalWslTerminalSpawn } from './spawn-wsl-distro-notes'
-import { noteLocalPtySpawned } from '../provider/live-local-pty-ledger'
+import { noteLocalPtySpawned } from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 
 export async function executePtySpawn(
   ctx: PtySpawnOperationState,

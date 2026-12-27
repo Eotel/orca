@@ -56,7 +56,7 @@ import type {
 import type { TerminalPanePlacement } from '../../../shared/workspace-layout/terminal-topology/terminal-pane-placement'
 import type { AgentPaneLaunchRequest } from '../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { SessionOptionValue } from '../../../shared/native-chat/input/native-chat-session-options'
-import type { PtyWriteUnavailableNotice } from '../../../shared/terminal/pty/lifecycle/pty-write-unavailable'
+import type { PtyWriteUnavailableNotice } from '#shared/terminal/pty/lifecycle/pty-write-unavailable'
 
 export const ptySessionControlApi = {
   spawn: (opts: {

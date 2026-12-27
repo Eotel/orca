@@ -1,4 +1,4 @@
-import { readTerminalSpawnDeferral } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
+import { readTerminalSpawnDeferral } from '#shared/terminal/pty/admission/spawn-admission-contract'
 import type { ReplacedPaneOwner } from '../pane/replaced-pane-owner'
 
 /** A lost session's restore that admission deferred keeps its binding, so the retry resumes it. */

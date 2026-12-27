@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { HeadlessEmulator } from '../../../daemon/emulation/headless-emulator'
 import { projectTerminalVisibleLines } from '../../../daemon/emulation/terminal-screen-projection'
-import type { RuntimeTerminalProjection } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
+import type { RuntimeTerminalProjection } from '#shared/terminal/runtime/runtime-terminal-contracts'
 import { buildVisibleSnapshotReadFallback } from '../output/tail/terminal-tail-read'
 
 const FRAME = '─'.repeat(80)

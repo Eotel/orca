@@ -1,11 +1,11 @@
 import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store/index'
-import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { buildPaneAccountRestartStartup } from './agent-account-restart-startup'
-import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
-import type { ProjectExecutionRuntimeResolution } from '../../../../../shared/execution-host/project-execution-runtime'
+import type { AgentStatusEntry } from '#shared/agent-status/contracts/agent-status-types'
+import type { ProjectExecutionRuntimeResolution } from '#shared/execution-host/project-execution-runtime'
 import type * as localPreflightContext from '@/runtime/hosts/preflight/local-preflight-context'
 
 let projectRuntimeContext: ProjectExecutionRuntimeResolution | undefined

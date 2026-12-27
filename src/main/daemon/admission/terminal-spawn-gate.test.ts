@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import {
   DEFAULT_SPAWN_ADMISSION_LIMITS,
   type SpawnIntent
-} from '../../../shared/terminal/pty/admission/spawn-admission-contract'
+} from '#shared/terminal/pty/admission/spawn-admission-contract'
 import { TerminalSpawnGate, type TerminalSpawnLease } from './terminal-spawn-gate'
 
 function enforcingGate(clock: { now: number }): TerminalSpawnGate {

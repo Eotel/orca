@@ -1,4 +1,4 @@
-import { noteLocalPtyLive } from '../../../ipc/pty/provider/live-local-pty-ledger'
+import { noteLocalPtyLive } from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 
 type MainDaemonAttachmentDependencies = {
   /** A live local daemon session main may attach now (no spawn admission in flight). */

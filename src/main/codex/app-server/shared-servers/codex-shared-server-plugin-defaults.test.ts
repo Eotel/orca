@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { codexSharedServerSpec } from './codex-shared-server-key'
-import { codexPluginDefaultArgs } from '../../../../shared/agent-launch/startup/codex-plugin-defaults'
+import { codexPluginDefaultArgs } from '#shared/agent-launch/startup/codex-plugin-defaults'
 
 const VERSION = 'codex-cli 0.172.0'
 const optIn = ['-c', 'plugins.codex-security@openai-curated-remote.enabled=true']

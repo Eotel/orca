@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { PANE_NOT_LIVE_ERROR } from '../../../../shared/terminal/pty/lifecycle/pane-attach-only-view'
+import { PANE_NOT_LIVE_ERROR } from '#shared/terminal/pty/lifecycle/pane-attach-only-view'
 import { joinPaneSpawn, rejectPaneSpawnReservation, reservePaneSpawn } from './spawn-reservation'
 
 it('lets main acquire the pane when a concurrent attach finds no terminal', async () => {

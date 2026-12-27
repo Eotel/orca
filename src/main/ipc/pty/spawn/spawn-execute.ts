@@ -37,7 +37,7 @@ import { isWslTerminalSpawn } from '../../../pty/host-env/wsl-terminal-spawn'
 import { noteLocalWslTerminalSpawn } from './spawn-wsl-distro-notes'
 import { forwardLaunchEnvToWsl } from './terminal-project-env'
 import { spawnAdmittedStart } from './spawn-admitted-start'
-import { noteLocalPtySpawned } from '../provider/live-local-pty-ledger'
+import { noteLocalPtySpawned } from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 
 export async function executePtySpawn(
   ctx: PtySpawnOperationState,

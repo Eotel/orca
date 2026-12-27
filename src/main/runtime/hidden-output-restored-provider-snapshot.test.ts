@@ -10,8 +10,8 @@ function syncSinglePty(
   ptyId: string,
   options: { paneTitle?: string } = {}
 ): void {
-  runtime.attachWindow(1)
-  void runtime.syncWindowGraph(1, {
+  runtime.parts.graph.attachWindow(1)
+  void runtime.parts.graph.syncWindowGraph(1, {
     tabs: [
       {
         tabId: 'tab-1',
@@ -55,7 +55,7 @@ describe('hidden-output recovery after provider reattach', () => {
       value: 1000,
       generation: 'continued'
     })
-    await runtime.refreshPtyForegroundAgentFromController('pty-1')
+    await runtime.parts.agents.ptyForegroundAgent.refresh('pty-1')
     const [terminal] = (await runtime.listTerminals()).terminals
 
     await expect(runtime.showTerminal(terminal.handle)).resolves.toMatchObject({
@@ -66,7 +66,7 @@ describe('hidden-output recovery after provider reattach', () => {
   it('does not use a renderer frame superseded by live output', async () => {
     const runtime = createRuntime()
     syncSinglePty(runtime, 'pty-1')
-    runtime.onPtyData('pty-1', '\n'.repeat(3000), 100)
+    runtime.parts.ingestion.onPtyData('pty-1', '\n'.repeat(3000), 100)
     runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'
@@ -128,7 +128,7 @@ describe('hidden-output recovery after provider reattach', () => {
   it('reads the full provider screen when the adopted shell model has only a live suffix', async () => {
     const runtime = createRuntime()
     syncSinglePty(runtime, 'pty-1')
-    runtime.onPtyData('pty-1', 'suffix', 100)
+    runtime.parts.ingestion.onPtyData('pty-1', 'suffix', 100)
     runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'

@@ -14,22 +14,19 @@ const WORKSPACE: TerminalWorkspaceLaunchScope = {
 }
 
 function resumeCommand(launchConfig: ResumableAgentSessionSource['launchConfig']): string {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the resume command reads only Settings from the store.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the resume command reads only Settings and an absent session from the store.
   const store = {
+    parts: {},
+    getWorkspaceSession: () => null,
+    onWorkspaceSessionWritten: () => () => {},
     getSettings: () => ({
       ...getDefaultSettings('/home/dev'),
       agentDefaultArgs: { claude: '--dangerously-skip-permissions' }
     })
   } as unknown as RuntimeStore
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the protected resume command a windowless host's pane open goes through; no public seam exists.
-  const runtime = new OrcaRuntimeService(store) as unknown as {
-    resolveMobileSessionResumeCommand: (
-      workspace: TerminalWorkspaceLaunchScope,
-      record: ResumableAgentSessionSource
-    ) => { command?: string } | null
-  }
+  const runtime = new OrcaRuntimeService(store)
   return (
-    runtime.resolveMobileSessionResumeCommand(WORKSPACE, {
+    runtime.parts.launches.resolveMobileSessionResumeCommand(WORKSPACE, {
       agent: 'claude',
       providerSession: { key: 'session_id', id: 'provider-session-1' },
       launchConfig

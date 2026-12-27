@@ -14,7 +14,7 @@ import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import type { Worktree } from '../../../../../shared/worktree/types'
 
-import '../../sidebar/workspace-card/activity/worktree-agent-row-selectors'
+import '../../../lib/workspace/activity/worktree-agent-row-selectors'
 
 const NOW = 1_000_000_000
 const TAB_ID = 'tab1'

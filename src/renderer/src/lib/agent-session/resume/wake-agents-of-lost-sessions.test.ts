@@ -20,7 +20,7 @@ const state = vi.hoisted(
 vi.mock('@/store/index', () => ({
   useAppStore: { getState: () => state, subscribe: () => () => {} }
 }))
-import { takePendingBackgroundTerminalWorktreeMount } from '@/components/terminal/workspace-mounting/background-terminal-worktree-mount'
+import { takePendingBackgroundTerminalWorktreeMount } from '@/store/terminals/mounting/background-terminal-worktree-mount'
 import { takeSleepingAgentWakeRequest } from './sleeping-agent-wake-requests'
 import { registerHibernatedAgentWakeOwner } from './hibernated-agent-wake-owners'
 import {

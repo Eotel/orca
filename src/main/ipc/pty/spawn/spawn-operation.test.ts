@@ -102,9 +102,13 @@ it('keeps the original binding for a deferred lost agent but releases it on laun
     getLocalPtyStartupPromise: () => undefined,
     resolvePtySpawnStartupCwd: () => '/workspace',
     store: {
-      retirePtyBinding: async () => {
-        binding = undefined
-        return true
+      parts: {
+        ptyBindings: {
+          retirePtyBinding: async () => {
+            binding = undefined
+            return true
+          }
+        }
       }
     }
   } as unknown as PtyRuntimeControllerDeps

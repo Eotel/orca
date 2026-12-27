@@ -1,5 +1,5 @@
 import { LostAgentRestores } from '../../terminal/recovery/lost-agent-restores'
-import { beginLocalPtyLossCheck } from '../../../ipc/pty/provider/live-local-pty-ledger'
+import { beginLocalPtyLossCheck } from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 import { teammateOfPty } from '../../terminal/records/runtime-terminal-state-records'
 import type { TerminalIdentitySource } from '../../terminal/identity/terminal-identity-source'
 import type { PtyPaneOf } from '../../terminal/surface/pty-pane-query'

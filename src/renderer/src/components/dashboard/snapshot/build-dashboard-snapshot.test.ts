@@ -7,12 +7,12 @@ import {
   type DashboardSnapshotState
 } from './build-dashboard-snapshot'
 
-import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
+import type { AgentStatusEntry } from '#shared/agent-status/contracts/agent-status-types'
 
-import { AGENT_STATUS_STALE_AFTER_MS } from '../../../../../shared/agent-status/contracts/agent-status-freshness'
-import { makePaneKey } from '../../../../../shared/workspace-layout/stable-pane-id'
-import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
-import type { Worktree } from '../../../../../shared/worktree/types'
+import { AGENT_STATUS_STALE_AFTER_MS } from '#shared/agent-status/contracts/agent-status-freshness'
+import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
+import type { TerminalTab } from '#shared/workspace-layout/terminal-tab-types'
+import type { Worktree } from '#shared/worktree/types'
 
 import '../../../lib/workspace/activity/worktree-agent-row-selectors'
 

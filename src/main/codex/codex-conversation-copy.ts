@@ -1,4 +1,4 @@
-import { withCodexPlugins } from '../../shared/agent-launch/startup/codex-plugin-defaults'
+import { withCodexPlugins } from '#shared/agent-launch/startup/codex-plugin-defaults'
 import { TEXT_GENERATION_FAILURE_COPY } from '../../shared/text-generation/text-generation-failure-copy'
 import { codexForkHistory } from './codex-fork-history'
 import { codexForkModelOverrides } from './codex-fork-model-overrides'

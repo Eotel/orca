@@ -1,12 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { durableWriteTempPath, writeFileDurable } from '../../../filesystem/durable-file-write'
-import { readDaemonPidRecordAsync } from '../../../daemon/endpoint/identity/daemon-endpoint-incarnation'
-import {
-  getDaemonEndpointFacts,
-  listLiveDaemonPtyIds
-} from '../../../daemon/providers/lifecycle/daemon-provider-state'
+import { readDaemonPidRecordAsync } from '../../endpoint/identity/daemon-endpoint-incarnation'
+import { getDaemonEndpointFacts, listLiveDaemonPtyIds } from './daemon-provider-state'
 
 const LEDGER_FILE_NAME = 'terminal-live-sessions.json'
 const LEDGER_VERSION = 1

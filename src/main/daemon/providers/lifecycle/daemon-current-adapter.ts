@@ -10,7 +10,7 @@ import {
   type DaemonSpawner
 } from '../../launch/daemon-spawner'
 import type { DaemonEndpointIdentity } from '../../protocol/daemon-hello-protocol'
-import { noteLocalIdleDaemonReplaced } from '../../../ipc/pty/provider/live-local-pty-ledger'
+import { noteLocalIdleDaemonReplaced } from './live-local-pty-ledger'
 import { DaemonPtyAdapter } from '../adapter/daemon-pty-adapter'
 import type { DaemonRespawnReason } from '../adapter/daemon-pty-adapter-options'
 import * as death from './daemon-death-tracker'

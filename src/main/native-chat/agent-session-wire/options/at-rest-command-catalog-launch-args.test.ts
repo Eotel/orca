@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   agentSessionLeaseFixture,
   agentSessionRecordFixture
-} from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
+} from '#shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { AtRestCommandCatalog } from './at-rest-command-catalog'
 
 const optIn = ['-c', 'plugins.codex-security@openai-curated-remote.enabled=true']

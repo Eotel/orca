@@ -24,7 +24,7 @@ import {
   noteLocalPtyConnectionLost,
   noteLocalPtyExit,
   noteLocalPtyLive
-} from './live-local-pty-ledger'
+} from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 
 export function bindProviderListeners(session: PtyIpcSession): void {
   localDataUnsub?.()

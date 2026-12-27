@@ -23,7 +23,7 @@ import { installPtySessionListingIpcHandler } from './session-listing'
 import {
   localPtySessionsLiveAtPreviousExit,
   startLiveLocalPtyLedger
-} from '../provider/live-local-pty-ledger'
+} from '../../../daemon/providers/lifecycle/live-local-pty-ledger'
 import { ptySizes } from '../delivery/visibility-state'
 import { isValidPaneKey } from '../../../pty/pane/key-state'
 import {

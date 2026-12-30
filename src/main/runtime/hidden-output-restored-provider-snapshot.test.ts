@@ -37,7 +37,7 @@ function syncSinglePty(
 describe('hidden-output recovery after provider reattach', () => {
   it('shows a Codex wait from the current adopted provider screen', async () => {
     const runtime = createRuntime()
-    runtime.setPtyController({
+    runtime.parts.ptyHost.setPtyController({
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => 'codex',
@@ -51,14 +51,14 @@ describe('hidden-output recovery after provider reattach', () => {
       })
     })
     syncSinglePty(runtime, 'pty-1', { paneTitle: 'Codex' })
-    runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
+    runtime.parts.screens.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'
     })
     await runtime.parts.agents.ptyForegroundAgent.refresh('pty-1')
-    const [terminal] = (await runtime.listTerminals()).terminals
+    const [terminal] = (await runtime.parts.queries.listTerminals()).terminals
 
-    await expect(runtime.showTerminal(terminal.handle)).resolves.toMatchObject({
+    await expect(runtime.parts.queries.showTerminal(terminal.handle)).resolves.toMatchObject({
       agentWait: { reason: 'agent-trust-workspace' }
     })
   })
@@ -67,11 +67,11 @@ describe('hidden-output recovery after provider reattach', () => {
     const runtime = createRuntime()
     syncSinglePty(runtime, 'pty-1')
     runtime.parts.ingestion.onPtyData('pty-1', '\n'.repeat(3000), 100)
-    runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
+    runtime.parts.screens.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'
     })
-    runtime.setPtyController({
+    runtime.parts.ptyHost.setPtyController({
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => null,
@@ -86,16 +86,16 @@ describe('hidden-output recovery after provider reattach', () => {
       hasRendererSerializer: () => true,
       serializeBuffer: async () => ({ data: 'Old renderer frame', cols: 80, rows: 24, seq: 900 })
     })
-    const [terminal] = (await runtime.listTerminals()).terminals
+    const [terminal] = (await runtime.parts.queries.listTerminals()).terminals
 
-    const read = await runtime.readTerminal(terminal.handle)
+    const read = await runtime.parts.queries.readTerminal(terminal.handle)
     expect(read.tail.join('\n')).not.toContain('Old renderer frame')
   })
 
   it('reads a quiet adopted shell after an older provider frame was rejected', async () => {
     const runtime = createRuntime()
     let sequence = 990
-    runtime.setPtyController({
+    runtime.parts.ptyHost.setPtyController({
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => null,
@@ -109,17 +109,21 @@ describe('hidden-output recovery after provider reattach', () => {
       })
     })
     syncSinglePty(runtime, 'pty-1')
-    runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
+    runtime.parts.screens.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'
     })
-    const [terminal] = (await runtime.listTerminals()).terminals
+    const [terminal] = (await runtime.parts.queries.listTerminals()).terminals
 
-    await expect(runtime.readTerminal(terminal.handle, { screen: true })).resolves.toMatchObject({
+    await expect(
+      runtime.parts.queries.readTerminal(terminal.handle, { screen: true })
+    ).resolves.toMatchObject({
       source: 'screen-unavailable'
     })
     sequence = 1000
-    await expect(runtime.readTerminal(terminal.handle, { screen: true })).resolves.toMatchObject({
+    await expect(
+      runtime.parts.queries.readTerminal(terminal.handle, { screen: true })
+    ).resolves.toMatchObject({
       source: 'screen',
       tail: ['shell prompt$']
     })
@@ -129,12 +133,12 @@ describe('hidden-output recovery after provider reattach', () => {
     const runtime = createRuntime()
     syncSinglePty(runtime, 'pty-1')
     runtime.parts.ingestion.onPtyData('pty-1', 'suffix', 100)
-    runtime.synchronizePtyOutputSequenceFromProvider('pty-1', {
+    runtime.parts.screens.synchronizePtyOutputSequenceFromProvider('pty-1', {
       value: 1000,
       generation: 'continued'
     })
     let sequence = 1000
-    runtime.setPtyController({
+    runtime.parts.ptyHost.setPtyController({
       write: () => true,
       kill: () => true,
       getForegroundProcess: async () => null,
@@ -147,10 +151,12 @@ describe('hidden-output recovery after provider reattach', () => {
         alternateScreen: false
       })
     })
-    const [terminal] = (await runtime.listTerminals()).terminals
-    await runtime.readTerminal(terminal.handle, { screen: true })
+    const [terminal] = (await runtime.parts.queries.listTerminals()).terminals
+    await runtime.parts.queries.readTerminal(terminal.handle, { screen: true })
     sequence = 1006
-    await expect(runtime.readTerminal(terminal.handle, { screen: true })).resolves.toMatchObject({
+    await expect(
+      runtime.parts.queries.readTerminal(terminal.handle, { screen: true })
+    ).resolves.toMatchObject({
       source: 'screen',
       tail: ['full screen with suffix']
     })

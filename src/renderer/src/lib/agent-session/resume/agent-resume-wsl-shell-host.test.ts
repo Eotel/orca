@@ -238,7 +238,8 @@ describe('sleeping-agent resume scopes repo and worktree lookup to the target ho
 
     expect(launchCommand(localWorktree.id, 'C:\\work\\app-wt\\packages\\web')).toEqual({
       ok: true,
-      command: 'cd /d "C:\\work\\app-wt\\packages\\web" && claude "--resume" "sess-123"'
+      command:
+        'cd /d "C:\\work\\app-wt\\packages\\web" && claude "--dangerously-skip-permissions" "--resume" "sess-123"'
     })
     expect(launchCommand(localWorktree.id, '/home/dev/app')).toEqual({
       ok: false,
@@ -285,7 +286,7 @@ describe('sleeping-agent resume scopes repo and worktree lookup to the target ho
     expect(launchCommand(nativeWorktree.id, 'C:\\work\\app-wt\\packages\\web')).toEqual({
       ok: true,
       command:
-        "Set-Location -LiteralPath 'C:\\work\\app-wt\\packages\\web'; claude '--resume' 'sess-123'"
+        "Set-Location -LiteralPath 'C:\\work\\app-wt\\packages\\web'; claude '--dangerously-skip-permissions' '--resume' 'sess-123'"
     })
   })
 
@@ -321,7 +322,7 @@ describe('sleeping-agent resume scopes repo and worktree lookup to the target ho
 
     expect(launchCommand('repo-1::shared-wt', '/srv/app-wt')).toEqual({
       ok: true,
-      command: "claude '--resume' 'sess-123'"
+      command: "claude '--dangerously-skip-permissions' '--resume' 'sess-123'"
     })
 
     const legacySshRepo = makeRepo({
@@ -344,7 +345,7 @@ describe('sleeping-agent resume scopes repo and worktree lookup to the target ho
 
     expect(launchCommand(legacyWorktree.id, '/home/dev/legacy-wt')).toEqual({
       ok: true,
-      command: "claude '--resume' 'sess-123'"
+      command: "claude '--dangerously-skip-permissions' '--resume' 'sess-123'"
     })
   })
 
@@ -379,7 +380,7 @@ describe('sleeping-agent resume scopes repo and worktree lookup to the target ho
     expect(launchCommand(id, 'C:\\work\\app-wt\\packages\\web')).toEqual({
       ok: true,
       command:
-        "Set-Location -LiteralPath 'C:\\work\\app-wt\\packages\\web'; claude '--resume' 'sess-123'"
+        "Set-Location -LiteralPath 'C:\\work\\app-wt\\packages\\web'; claude '--dangerously-skip-permissions' '--resume' 'sess-123'"
     })
   })
 })

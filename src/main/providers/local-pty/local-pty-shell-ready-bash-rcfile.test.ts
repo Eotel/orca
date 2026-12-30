@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { CODEX_PLUGIN_DEFAULT_CONFIGS } from '#shared/agent-launch/startup/codex-plugin-default-configs'
 import { getBashShellReadyRcfileContent } from './local-pty-shell-ready-bash-rcfile'
 
 const MARKER = '\x1b]777;orca-shell-ready\x07'
@@ -122,18 +123,19 @@ describe.skipIf(BASHES.length === 0).each(BASH_CASES)('bash wrapper ready marker
   })
 
   it('makes codex read auth.json only from an Orca account home, never from the home of the user', () => {
+    const plugins = CODEX_PLUGIN_DEFAULT_CONFIGS.map((config) => `-c ${config}`).join(' ')
     const codex = join(home, 'codex')
     writeFileSync(codex, '#!/bin/sh\n[ "$1" = --help ] || echo "ARGS:$*:"\n')
     chmodSync(codex, 0o755)
     const resumeIn = (codexHome: string): string =>
       run(`PATH="${home}:$PATH"\n`, 'codex resume abc\nexit 0\n', { ORCA_CODEX_HOME: codexHome })
 
-    expect(resumeIn(join(home, '.codex'))).toContain('ARGS:resume abc:')
-    const forced = 'ARGS:-c cli_auth_credentials_store=file resume abc:'
+    expect(resumeIn(join(home, '.codex'))).toContain(`ARGS:${plugins} resume abc:`)
+    const forced = `ARGS:-c cli_auth_credentials_store=file ${plugins} resume abc:`
     // An accounts folder behind a symlink is stored under its resolved name.
     const account = join(home, 'my logins', 'a1', 'home')
     mkdirSync(account, { recursive: true })
-    expect(resumeIn(account)).toContain('ARGS:resume abc:')
+    expect(resumeIn(account)).toContain(`ARGS:${plugins} resume abc:`)
     writeFileSync(join(account, '.orca-managed-home'), 'a1\n')
     expect(resumeIn(account)).toContain(forced)
     renameSync(join(account, '.orca-managed-home'), join(account, '.orca-managed-home-linked'))

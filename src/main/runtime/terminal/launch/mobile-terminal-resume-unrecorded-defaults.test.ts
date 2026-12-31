@@ -3,7 +3,7 @@ import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import type { RuntimeStore } from '../../construction/runtime-store-contract'
 import type { TerminalWorkspaceLaunchScope } from '../../orchestration/terminal-authority/structured-sessions/runtime-legacy-worker-terminal-recovery-types'
-import type { ResumableAgentSessionSource } from './mobile-terminal-startup'
+import type { SleepingAgentLaunchConfig } from '#shared/agent-session/lifecycle/agent-session-resume'
 
 const WORKSPACE: TerminalWorkspaceLaunchScope = {
   id: 'repo-1::/repo',
@@ -13,7 +13,7 @@ const WORKSPACE: TerminalWorkspaceLaunchScope = {
   folderWorkspace: null
 }
 
-function resumeCommand(launchConfig: ResumableAgentSessionSource['launchConfig']): string {
+function resumeCommand(launchConfig: SleepingAgentLaunchConfig | undefined): string {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the resume command reads only Settings and an absent session from the store.
   const store = {
     parts: {},
